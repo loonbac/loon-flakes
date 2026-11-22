@@ -22,6 +22,13 @@
   # SDL no ve el mando y Lichii no lo ofrece en «Input Device».
   hardware.xpadneo.enable = true;
 
+  # `hid-microsoft` reporta los botones del mando por posición física (Y arriba
+  # como BTN_NORTH), mientras SDL espera los alias por letra (BTN_Y = BTN_WEST):
+  # X e Y llegan desplazados también en Eglantine. Al impedir que se cargue,
+  # xpadneo es el único driver disponible para 045E:02FD y entrega BTN_X/BTN_Y
+  # con el esquema que SDL y los emuladores esperan.
+  boot.blacklistedKernelModules = [ "hid_microsoft" ];
+
   # GTX 1070 = Pascal: la rama 595 ya no la soporta, así que el driver
   # propietario es el único válido. modesetting habilita KMS (necesario
   # para niri sobre Wayland).
