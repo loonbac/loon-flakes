@@ -15,6 +15,13 @@
     powerOnBoot = true;
   };
 
+  # Mando Xbox One S/Series por Bluetooth (045E:02FD): el descriptor HID que
+  # publica el firmware está truncado y `hid-generic` lo rechaza con -22
+  # ("unbalanced collection at end of report description"), sin crear ningún
+  # /dev/input/event. xpadneo recompone el descriptor desde v0.10.5; sin él
+  # SDL no ve el mando y Lichii no lo ofrece en «Input Device».
+  hardware.xpadneo.enable = true;
+
   # GTX 1070 = Pascal: la rama 595 ya no la soporta, así que el driver
   # propietario es el único válido. modesetting habilita KMS (necesario
   # para niri sobre Wayland).
