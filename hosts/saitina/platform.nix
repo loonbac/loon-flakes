@@ -29,6 +29,16 @@
   # con el esquema que SDL y los emuladores esperan.
   boot.blacklistedKernelModules = [ "hid_microsoft" ];
 
+  # `/etc/modprobe.d` no existe todavía cuando el initrd puede cargar el
+  # driver, y en el reinicio `hid_microsoft` volvió a ganar el enlace. Fijar
+  # el bloqueo también en la línea de comandos del kernel y como directiva
+  # `install` lo hace efectivo desde el primer instante y ante cualquier
+  # petición de carga por alias.
+  boot.kernelParams = [ "modprobe.blacklist=hid_microsoft" ];
+  boot.extraModprobeConfig = ''
+    install hid_microsoft /bin/true
+  '';
+
   # GTX 1070 = Pascal: la rama 595 ya no la soporta, así que el driver
   # propietario es el único válido. modesetting habilita KMS (necesario
   # para niri sobre Wayland).
