@@ -32,7 +32,9 @@ in
       paths = [ helium-browser ];
       postBuild = ''
         for desktop in $out/share/applications/*.desktop; do
-          sed -i "s|^Exec=helium|Exec=${helium-browser}/bin/helium --allow-file-access-from-files --remote-debugging-port=9222 --remote-debugging-address=127.0.0.1|" "$desktop"
+          # Helium corre en XWayland: con Wayland nativo y el driver 580 en Pascal,
+          # un Chromium acelerado dispara Xid 31/32 y congela el compositor.
+          sed -i "s|^Exec=helium|Exec=${helium-browser}/bin/helium --ozone-platform=x11 --allow-file-access-from-files --remote-debugging-port=9222 --remote-debugging-address=127.0.0.1|" "$desktop"
           sed -i "s|^TryExec=helium|TryExec=${helium-browser}/bin/helium|" "$desktop"
         done
       '';
