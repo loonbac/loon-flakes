@@ -185,12 +185,16 @@ let
       # OIDC. Vive fuera del store, en un archivo 0600, y se lee en cada
       # request, así que rotarla no exige rebuild.
       apiKey = "!cat ${loonHome}/.config/mistral-vibe/api-key";
-      # Un solo modelo a propósito: la cuota de Vibe cubre cualquier modelo de la
-      # API (verificado en vivo: 40k tokens de `mistral-large-4` movieron el
-      # contador de Vibe), así que se ofrece el más capaz, no el alias de Vibe.
-      # Los alias `mistral-vibe-cli-latest`, `mistral-vibe-cli-with-tools` y
-      # `mistral-medium-latest` resuelven todos a Mistral Medium 3.5 según
-      # `/v1/models`: más caro ($1.50/$7.50) y más débil que Large 4 ($0.70/$2.10).
+      # The Vibe allowance covers any model reached through this credential
+      # (verified live: 40k tokens of `mistral-large-4` moved the Vibe
+      # counter), so the list is about distinct models, not about saving
+      # allowance. `mistral-large-4` stays the strongest general model; the
+      # other ids are the distinct models the endpoint serves, and the GLM
+      # aliases `zai-glm-5` and `glm-5-latest` are deliberately absent because
+      # they resolve to `zai-glm-5-3`. The `mistral-vibe-cli-*` and
+      # `mistral-medium-latest` aliases all resolve to Mistral Medium 3.5 per
+      # `/v1/models`: more expensive ($1.50/$7.50) and weaker than Large 4
+      # ($0.70/$2.10).
       models = [
         {
           id = "mistral-large-4";
@@ -218,6 +222,81 @@ let
           };
           contextWindow = 1048576;
           maxTokens = 262144;
+        }
+        # `zai-glm-5` and `glm-5-latest` are aliases of `zai-glm-5-3` (same
+        # model, same billing name), so only `zai-glm-5-3` is declared here.
+        # Accepted `reasoning_effort` values differ per model: the GLM ids
+        # take only `low`/`high`, while deepseek also accepts `none`/`xhigh`
+        # and rejects `minimal`/`medium`. Each map below only emits values
+        # its model accepts, so no Pi level returns a 400.
+        {
+          id = "deepseek-v4-1-flash-1017";
+          name = "Mistral Vibe (DeepSeek V4.1 Flash)";
+          reasoning = true;
+          thinkingLevelMap = {
+            off = "none";
+            minimal = "low";
+            low = "low";
+            medium = "high";
+            high = "high";
+            xhigh = "xhigh";
+            max = "high";
+          };
+          input = [ "text" "image" ];
+          cost = {
+            input = 0.3;
+            output = 1.2;
+            cacheRead = 0.007;
+            cacheWrite = 0;
+          };
+          contextWindow = 1048576;
+          maxTokens = 128000;
+        }
+        {
+          id = "zai-glm-5-3";
+          name = "Mistral Vibe (Z.AI GLM 5.3)";
+          reasoning = true;
+          thinkingLevelMap = {
+            off = "low";
+            minimal = "low";
+            low = "low";
+            medium = "high";
+            high = "high";
+            xhigh = "high";
+            max = "high";
+          };
+          input = [ "text" ];
+          cost = {
+            input = 1.4;
+            output = 4.4;
+            cacheRead = 0.14;
+            cacheWrite = 0;
+          };
+          contextWindow = 1048576;
+          maxTokens = 131072;
+        }
+        {
+          id = "zai-glm-5-3-flash";
+          name = "Mistral Vibe (Z.AI GLM 5.3 Flash)";
+          reasoning = true;
+          thinkingLevelMap = {
+            off = "low";
+            minimal = "low";
+            low = "low";
+            medium = "high";
+            high = "high";
+            xhigh = "high";
+            max = "high";
+          };
+          input = [ "text" "image" ];
+          cost = {
+            input = 0.15;
+            output = 0.5;
+            cacheRead = 0.03;
+            cacheWrite = 0;
+          };
+          contextWindow = 1048576;
+          maxTokens = 131072;
         }
       ];
     };
