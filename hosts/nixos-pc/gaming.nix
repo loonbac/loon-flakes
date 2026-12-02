@@ -1,7 +1,9 @@
 # Aplicaciones de juegos exclusivas del PC de escritorio.
-{ citron-nextendo, pkgs, ... }:
+{ citron-nextendo, config, lib, pkgs, ... }:
 
 let
+  nvidiaFlatpakVer = builtins.replaceStrings [ "." ] [ "-" ] config.hardware.nvidia.package.version;
+
   # Dolphin conserva su lanzador normal, pero su audio se dirige al sink
   # exclusivo que Sunshine captura para la sesión de juego remoto.
   dolphinForStreaming = pkgs.symlinkJoin {
@@ -25,13 +27,21 @@ in
     package = citron-nextendo.packages.${pkgs.stdenv.hostPlatform.system}.citron-nextendo-v3;
   };
 
-  # Sober y PokeMMO se instalan desde Flathub. Este módulo se importa solo en
-  # nixos-pc, por lo que ni Flatpak ni estos juegos llegan a la laptop.
+  # Sober, PokeMMO y Epic Games Launcher se instalan desde Flathub. Este módulo
+  # se importa solo en nixos-pc, por lo que ni Flatpak ni estos juegos llegan a
+  # la laptop. Los runtimes GL/GL32 de NVIDIA se derivan dinámicamente de
+  # `config.hardware.nvidia.package.version` para que Flatpak nunca caiga en
+  # renderizado por CPU (`llvmpipe`) tras cambiar de versión de driver.
   services.flatpak = {
     enable = true;
     packages = [
       "org.vinegarhq.Sober"
       "com.pokemmo.PokeMMO"
+      "com.epicgames.launcher"
+    ]
+    ++ lib.optionals config.hardware.nvidia.enabled [
+      "runtime/org.freedesktop.Platform.GL.nvidia-${nvidiaFlatpakVer}/x86_64/1.4"
+      "runtime/org.freedesktop.Platform.GL32.nvidia-${nvidiaFlatpakVer}/x86_64/1.4"
     ];
 
     overrides."org.vinegarhq.Sober".Context = {
