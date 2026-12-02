@@ -583,13 +583,6 @@ let
         cwd = "${loonHome}/mcp/dataimpulse";
         description = "DataImpulse residential proxy: fetch_page (clean text/raw HTML, country/city/session) and check_exit_ip";
       };
-      voice-gen = {
-        command = "${nodejs}/bin/node";
-        args = [ "${mcpOnDemand}" "--name" "voice-gen" "--" "${loonHome}/Proyectos/mcp-voice-gen/bin/mcp-voice-gen" ];
-        cwd = "${loonHome}/Proyectos/mcp-voice-gen";
-        description = "High-fidelity voice cloning & emotional speech synthesis using Fish Speech on Google Colab Pro G4 Blackwell";
-        timeout = 300;
-      };
     };
   });
 
