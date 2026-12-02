@@ -7,27 +7,6 @@ let
   };
 in
 {
-  # Lanzaboote reemplaza al módulo systemd-boot y firma toda la cadena de
-  # arranque. En el primer switch permite instalar sin firma, genera las claves
-  # bajo /var/lib/sbctl y los switches posteriores instalan artefactos firmados.
-  boot.loader.systemd-boot.enable = lib.mkForce false;
-  boot.lanzaboote = {
-    enable = true;
-    pkiBundle = "/var/lib/sbctl";
-    autoGenerateKeys.enable = true;
-    # La ESP es de 196 MiB: solo 3 generaciones para no saturarla con
-    # initrds antiguos.
-    configurationLimit = 3;
-  };
-  boot.loader.efi.canTouchEfiVariables = true;
-
-  # Conserva un menú breve para seleccionar generaciones de recuperación; el
-  # resto de hosts mantiene el arranque directo definido por el módulo común.
-  boot.loader.timeout = 5;
-  # El UEFI de la B550 conserva un modo de baja resolución que el monitor
-  # escala y muestra agrandado. Usar el modo GOP máximo corrige el menú.
-  boot.loader.systemd-boot.consoleMode = "max";
-
   hardware.enableRedistributableFirmware = true;
   hardware.graphics.enable = true;
 
@@ -86,14 +65,5 @@ in
       RuntimeDirectory = "ddc-brightness";
       RuntimeDirectoryMode = "0700";
     };
-  };
-
-  # La RTX 3060 usa el módulo de kernel propietario de NVIDIA: libfunnel
-  # necesita sus capacidades DRM de sincronización explícita para PipeWire.
-  # NixOS incorpora también nvidia-smi al PATH del sistema.
-  services.xserver.videoDrivers = [ "nvidia" ];
-  hardware.nvidia = {
-    open = false;
-    modesetting.enable = true;
   };
 }
