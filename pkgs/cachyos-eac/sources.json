@@ -1,0 +1,27 @@
+{
+  "kernelVersion": "7.3.5",
+  "modDirVersion": "7.3.5-2-cachyos-eac",
+  "nvidiaVersion": "620.73.04",
+  "mirror": "https://cdn77.cachyos.org/repo/x86_64/cachyos",
+  "packages": {
+    "signingKey": {
+      "file": "cachyos-eac-signing-key-1-2-any.pkg.tar.zst",
+      "hash": "sha256-qnr47+0KwggYoPxCMiFQckI3arqzJJusQVJN3ztLxI0="
+    },
+    "bootloader": {
+      "file": "systemd-boot-cachyos-signed-262.2_1-1-x86_64.pkg.tar.zst",
+      "hash": "sha256-VVOov5qZydkkFEFOmRT7A1YIrr8AnDea8NNnJXqt/KY="
+    },
+    "kernel": {
+      "file": "linux-cachyos-eac-7.3.5-2-x86_64.pkg.tar.zst",
+      "hash": "sha256-i5PoJSXsbmdX1rHY+yLGG0cJ+7YjmuqZEX6d+ZIHi/k="
+    },
+    "nvidiaOpen": {
+      "file": "linux-cachyos-eac-nvidia-open-7.3.5-2-x86_64.pkg.tar.zst",
+      "hash": "sha256-HiU8372EjQTFLmm78gefNkCI6oF5v3FtxU/+POnTZb4="
+    }
+  },
+  "nvidiaInstaller": {
+    "hash": "sha256-tfLi1dqENbMlOTBAFbib9+si/grsjNaQW3puip+bjxs="
+  }
+}
