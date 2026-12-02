@@ -255,6 +255,21 @@ window-rule {
     min-height 400
 }
 
+// Lichii (FullscreenHint): bajo Wayland, los avisos flotantes sin título
+// ("Building N shaders", controles) son ventanas Qt::Tool que intentan
+// posicionarse con move(mapToGlobal(...)). Como Wayland no permite posicionar
+// xdg_toplevel desde el cliente, niri los centra en pantalla. Se anclan a la
+// esquina superior derecha (20, 20) y sin bordes/sombra de compositor.
+window-rule {
+    match app-id=r#"^io\.github\.zortos293\.lichii$"# title=r#"^(Lichii)?$"#
+
+    default-floating-position x=20 y=20 relative-to="top-right"
+    open-focused false
+    border { off; }
+    shadow { off; }
+    geometry-corner-radius 18
+}
+
 // mpvpaper: el video va en la capa background de CADA workspace (animado,
 // se mueve con los workspaces). El fondo estático de todo (backdrop) lo pone
 // niri-backdrop con awww/swww (que sí ignora exclusive zones).
