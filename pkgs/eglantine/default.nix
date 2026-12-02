@@ -16,22 +16,27 @@
 # falta, y NUNCA se actualiza en un rebuild ni en un arranque. Refrescarlo es
 # una orden explícita: `eglantine --update`.
 #
-# La URL no contiene versión: GitHub redirige
-#   /releases/latest/download/<asset>
-# al asset de la última release publicada, así que el repo no fija ningún
-# número de release ni una RC concreta.
+# La URL no contiene versión: por defecto consulta la API de GitHub
+# (/releases?per_page=5) para incluir las daily builds publicadas como
+# prerelease, tomando la primera release no-draft que incluya el asset
+# `eglantine-linux-x86_64-pgo.AppImage`. Si la API falla (ej. rate limit),
+# cae a /releases/latest/download/<asset>. Así el repo no fija ningún número
+# de release ni una RC concreta.
 #
 # El AppImage no corre tal cual en NixOS (runtime FHS ausente → stub-ld), por
 # eso se lanza con `appimage-run` de nixpkgs, que le aporta ese entorno.
-{ lib, writeShellApplication, appimage-run, curl, symlinkJoin }:
+{ lib, writeShellApplication, appimage-run, curl, jq, symlinkJoin }:
 
 let
-  appImageUrl =
+  releasesApiUrl =
+    "https://api.github.com/repos/Eglantine-Community/Eglantine/releases?per_page=5";
+  fallbackUrl =
     "https://github.com/Eglantine-Community/Eglantine/releases/latest/download/eglantine-linux-x86_64-pgo.AppImage";
+  assetName = "eglantine-linux-x86_64-pgo.AppImage";
 
   launcher = writeShellApplication {
     name = "eglantine";
-    runtimeInputs = [ appimage-run curl ];
+    runtimeInputs = [ appimage-run curl jq ];
     text = ''
       # Directorio propio del launcher, SEPARADO de los datos del emulador:
       # Eglantine usa ~/.local/share/eglantine para sus nand/keys/sdmc, así
@@ -39,7 +44,8 @@ let
       # árbol de datos (y un "borrar datos" se llevaría la imagen por delante).
       data_dir="''${XDG_DATA_HOME:-$HOME/.local/share}/eglantine-appimage"
       app="$data_dir/eglantine.AppImage"
-      url="${appImageUrl}"
+      api_url="${releasesApiUrl}"
+      fallback_url="${fallbackUrl}"
 
       # `--update` solo como primer argumento: es nuestro flag, no del
       # emulador. Fuerza la descarga sin tocar nada más.
@@ -51,21 +57,34 @@ let
 
       if [ "$force" -eq 1 ] || [ ! -x "$app" ]; then
         mkdir -p "$data_dir"
+        tag=""
+        url=""
+        release_info="$(curl -fsSL "$api_url" \
+          | jq -r '[.[] | select(.draft == false) | . as $r | .assets[]? | select(.name == "'"${assetName}"'") | [$r.tag_name, .browser_download_url]] | .[0] | @tsv' \
+          || true)"
+        if [ -n "$release_info" ]; then
+          IFS=$'\t' read -r tag url <<< "$release_info"
+        fi
+        if [ -z "$url" ]; then
+          url="$fallback_url"
+        fi
+
         tmp="$app.tmp.$$"
         trap 'rm -f "$tmp"' EXIT
-        echo "eglantine: descargando el AppImage de la última release..." >&2
+        echo "eglantine: descargando el AppImage de la última release''${tag:+ ($tag)}..." >&2
         curl -fL --retry 3 --retry-delay 2 -o "$tmp" "$url"
         chmod 0755 "$tmp"
         mv -f "$tmp" "$app"
         trap - EXIT
-        # --update invalida la nota de versión anterior.
         rm -f "$data_dir/release"
+        if [ -n "$tag" ]; then
+          printf '%s\n' "$tag" > "$data_dir/release"
+          echo "eglantine: instalado ($tag)" >&2
+        fi
         echo "eglantine: descarga completada" >&2
       fi
 
-      # Qué release está instalada. El asset redirige a un CDN cuya URL no
-      # lleva el tag, así que se lee el redirect de /releases/latest: una
-      # petición HEAD, sin API, sin token y sin fijar versión en el repo.
+      # Qué release está instalada si no vino ya de la consulta a la API.
       if [ ! -f "$data_dir/release" ]; then
         latest="$(curl -fsIL -o /dev/null -w '%{url_effective}' \
           'https://github.com/Eglantine-Community/Eglantine/releases/latest' || true)"
