@@ -1,0 +1,100 @@
+# Arranque y kernel exclusivos de nixos-pc compatibles con Easy Anti-Cheat Linux v2.
+#
+# Usa los paquetes binarios oficiales y pre-firmados de CachyOS (`linux-cachyos-eac`,
+# `linux-cachyos-eac-nvidia-open`, `systemd-boot-cachyos-signed` y `cachyos-eac-signing-key`)
+# sin recompilar ni alterar sus firmas criptográficas, junto con los parámetros de
+# kernel exigidos por EAC v2 (Secure Boot, TPM 2.0, Lockdown integrity, IOMMU, BPF LSM
+# y kexec desactivado).
+{ lib, pkgs, ... }:
+
+let
+  cachyosEac = pkgs.callPackage ../../pkgs/cachyos-eac { };
+
+  cachyosKernelPackages = (pkgs.linuxPackagesFor cachyosEac.kernel).extend (
+    _final: _prev: {
+      # El kernel precompilado no trae `kernel.src`; reutilizamos las utilidades
+      # de espacio de usuario de nixpkgs (`perf` y `cpupower`).
+      perf = pkgs.perf;
+      cpupower = pkgs.linuxPackages.cpupower;
+    }
+  );
+
+  # Userspace NVIDIA 620.73.04 + firmware GSP emparejados exactamente con los
+  # módulos de kernel pre-firmados `linux-cachyos-eac-nvidia-open`.
+  nvidiaUserspace =
+    (cachyosKernelPackages.nvidiaPackages.mkDriver {
+      version = cachyosEac.sources.nvidiaVersion;
+      sha256_64bit = cachyosEac.sources.nvidiaInstaller.hash;
+      useSettings = false;
+      usePersistenced = false;
+    }).override
+      {
+        firmware = true;
+      };
+
+  nvidiaEacPackage = nvidiaUserspace.overrideAttrs (old: {
+    passthru = old.passthru // {
+      open = cachyosEac.nvidiaOpen;
+    };
+  });
+in
+{
+  boot.kernelPackages = cachyosKernelPackages;
+
+  # Reemplaza Lanzaboote por systemd-boot directo usando el binario EFI firmado
+  # únicamente por la CA de CachyOS EAC.
+  boot.loader.systemd-boot = {
+    enable = true;
+    # La ESP es de 196 MiB: solo 3 generaciones para no saturarla.
+    configurationLimit = 3;
+    # El UEFI de la B550 conserva un modo de baja resolución; GOP máximo corrige el menú.
+    consoleMode = "max";
+    # Impide editar la línea de comandos del kernel en el menú de arranque.
+    editor = false;
+    extraInstallCommands = ''
+      ${pkgs.coreutils}/bin/install -Dm644 "${cachyosEac.bootloader}/systemd-bootx64.efi.signed" \
+        /boot/EFI/systemd/systemd-bootx64.efi
+      ${pkgs.coreutils}/bin/install -Dm644 "${cachyosEac.bootloader}/systemd-bootx64.efi.signed" \
+        /boot/EFI/BOOT/BOOTX64.EFI
+    '';
+  };
+  boot.loader.efi.canTouchEfiVariables = true;
+  boot.loader.timeout = 5;
+
+  # Parámetros exigidos por EAC Linux v2. `lib.mkAfter` asegura que nuestro `lsm=`
+  # quede al final de `/proc/cmdline` y prevalezca sobre el valor por defecto.
+  boot.kernelParams = lib.mkAfter [
+    "lockdown=integrity"
+    "lsm=landlock,lockdown,yama,integrity,bpf"
+    "iommu.passthrough=0"
+    "module.sig_enforce=1"
+    "sysctl.kernel.kexec_load_disabled=1"
+  ];
+
+  # Módulos out-of-tree sin firma de CachyOS (como vboxdrv) no pueden cargarse
+  # bajo `module.sig_enforce=1` y `lockdown=integrity`.
+  virtualisation.virtualbox.host.enable = lib.mkForce false;
+
+  # RTX 3060 (Ampere): usa los módulos NVIDIA open pre-firmados por CachyOS.
+  nixpkgs.config.nvidia.acceptLicense = true;
+  services.xserver.videoDrivers = [ "nvidia" ];
+  hardware.nvidia = {
+    open = true;
+    modesetting.enable = true;
+    nvidiaSettings = false;
+    package = nvidiaEacPackage;
+  };
+
+  # Deja el certificado público de CachyOS EAC CA como archivo regular (no symlink,
+  # porque el sandbox Landlock de `sbctl` no sigue enlaces hacia `/nix/store`).
+  systemd.tmpfiles.rules = [
+    "d /var/lib/sbctl/keys/custom/db 0755 root root -"
+    "C+ /var/lib/sbctl/keys/custom/db/cachyos-eac-ca.der 0644 root root - ${cachyosEac.signingKey}/share/cachyos-eac/cachyos-eac-ca.der"
+  ];
+
+  environment.systemPackages = [
+    cachyosEac.eacStatus
+    pkgs.sbsigntool
+    pkgs.tpm2-tools
+  ];
+}

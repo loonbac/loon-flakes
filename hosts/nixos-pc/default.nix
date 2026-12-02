@@ -5,6 +5,7 @@
   imports = [
     ./hardware-configuration.nix
     ./platform.nix
+    ./eac.nix
     ./audio.nix
     ./games-disk.nix
     ./projects-disk.nix
