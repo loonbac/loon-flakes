@@ -28,11 +28,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1792003143,
-        "narHash": "sha256-LHHQViZcqxYCmL5lKgp6m8NJ7dCI9UhOjS8NBIkcoc8=",
+        "lastModified": 1794228631,
+        "narHash": "sha256-KCFzrUjKRQaK8IFr0HtWMr0Et7LMjuf2ul9rweqsW/o=",
         "owner": "loonbac",
         "repo": "citron-nextendo-nix",
-        "rev": "d8b0355cf3f98051bd2283faa62ae8ae7e7fc349",
+        "rev": "3267eb5425d1c0435450d2e0d73c6c30949ed87c",
         "type": "github"
       },
       "original": {
@@ -192,16 +192,16 @@
     },
     "nixpkgs": {
       "locked": {
-        "lastModified": 1791883866,
-        "narHash": "sha256-yvkDdToRZ4IgPc9tSBzzCYJvTLf8n5eE3rgUkpCuD5A=",
+        "lastModified": 1796208495,
+        "narHash": "sha256-G8xrdE/SekvMGFcFUBT6yRhWtfuewfq9tCb70HiSy3k=",
         "owner": "NixOS",
         "repo": "nixpkgs",
-        "rev": "a033e66ab94a6bedf2c3d58d93a36319d3cbbbaf",
+        "rev": "ddb397fda8b255035d717e1d2b9170f57a8edfc7",
         "type": "github"
       },
       "original": {
         "owner": "NixOS",
-        "ref": "nixos-26.05",
+        "ref": "nixos-26.11",
         "repo": "nixpkgs",
         "type": "github"
       }

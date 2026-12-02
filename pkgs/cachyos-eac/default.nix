@@ -92,6 +92,9 @@ let
       sbverify --cert "${signingKey}/share/cachyos-eac/cachyos-eac-ca.crt" "$out/bzImage"
 
       depmod -b "$out" "${modDirVersion}"
+      # NixOS 26.11 `aggregateModules` concatena `modules.cer` y `*.ko.cer`
+      # (kmodigest) sin tocar los `.ko.zst` firmados por CachyOS.
+      touch "$out/lib/modules/${modDirVersion}/modules.cer"
     '';
 
     passthru = {
@@ -100,6 +103,8 @@ let
       kernelOlder = lib.versionOlder kernelVersion;
       kernelAtLeast = lib.versionAtLeast kernelVersion;
       commonMakeFlags = [ ];
+      buildDTBs = false;
+      target = "bzImage";
       configfile = writeText "linux-cachyos-eac-${kernelVersion}-config" ''
         CONFIG_ARCH_MMAP_RND_BITS_MAX=32
         CONFIG_ARCH_MMAP_RND_COMPAT_BITS_MAX=16
@@ -137,6 +142,9 @@ let
       tar --zstd -xf "$src" -C "$TMPDIR" usr/lib/modules/${modDirVersion}/extramodules
       cp -a "$TMPDIR/usr/lib/modules/${modDirVersion}/extramodules" \
         "$out/lib/modules/${modDirVersion}/extramodules"
+      for f in "$out/lib/modules/${modDirVersion}/extramodules/"*.ko.zst; do
+        touch "''${f%.ko.zst}.ko.cer"
+      done
     '';
   };
 

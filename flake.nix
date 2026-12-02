@@ -2,7 +2,7 @@
   description = "Configuración modular multi-host de NixOS — loon-flakes";
 
   inputs = {
-    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
     # Citron Nextendo: empaqueta los AppImages Linux oficiales en URLs
     # inmutables y expone un módulo NixOS reutilizable; no recompila Citron.
     citron-nextendo = {
