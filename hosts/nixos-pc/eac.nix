@@ -85,12 +85,15 @@ in
     package = nvidiaEacPackage;
   };
 
-  # Deja el certificado público de CachyOS EAC CA como archivo regular (no symlink,
-  # porque el sandbox Landlock de `sbctl` no sigue enlaces hacia `/nix/store`).
-  systemd.tmpfiles.rules = [
-    "d /var/lib/sbctl/keys/custom/db 0755 root root -"
-    "C+ /var/lib/sbctl/keys/custom/db/cachyos-eac-ca.der 0644 root root - ${cachyosEac.signingKey}/share/cachyos-eac/cachyos-eac-ca.der"
-  ];
+  # Copia el certificado público de CachyOS EAC CA como archivo regular (no symlink,
+  # porque el sandbox Landlock de `sbctl` solo permite leer bajo `/var/lib/sbctl`
+  # y no sigue enlaces hacia `/nix/store`).
+  system.activationScripts.cachyosEacKey = ''
+    rm -f /var/lib/sbctl/keys/custom/db/cachyos-eac-ca.der
+    ${pkgs.coreutils}/bin/install -Dm644 \
+      "${cachyosEac.signingKey}/share/cachyos-eac/cachyos-eac-ca.der" \
+      /var/lib/sbctl/keys/custom/db/cachyos-eac-ca.der
+  '';
 
   environment.systemPackages = [
     cachyosEac.eacStatus
