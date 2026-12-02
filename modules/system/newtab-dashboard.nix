@@ -34,7 +34,8 @@ in
         for desktop in $out/share/applications/*.desktop; do
           # Helium corre en XWayland: con Wayland nativo y el driver 580 en Pascal,
           # un Chromium acelerado dispara Xid 31/32 y congela el compositor.
-          sed -i "s|^Exec=helium|Exec=${helium-browser}/bin/helium --ozone-platform=x11 --allow-file-access-from-files --remote-debugging-port=9222 --remote-debugging-address=127.0.0.1|" "$desktop"
+          # --disable-gpu evita que Helium consuma VRAM de la GTX 1070 y compita con emuladores.
+          sed -i "s|^Exec=helium|Exec=${helium-browser}/bin/helium --ozone-platform=x11 --disable-gpu --allow-file-access-from-files --remote-debugging-port=9222 --remote-debugging-address=127.0.0.1|" "$desktop"
           sed -i "s|^TryExec=helium|TryExec=${helium-browser}/bin/helium|" "$desktop"
         done
       '';
@@ -45,6 +46,12 @@ in
   # "/etc/chromium/policies", así que no hay que adivinar dónde buscar.
   environment.etc."chromium/policies/managed/00-newtab.json".text = builtins.toJSON {
     NewTabPageLocation = "file://${pagePath}";
+  };
+
+  # Desactiva la aceleración por hardware para no competir por los 8 GiB de VRAM
+  # cuando hay emuladores/juegos abiertos en segundo plano.
+  environment.etc."chromium/policies/managed/01-hardware-acceleration.json".text = builtins.toJSON {
+    HardwareAccelerationModeEnabled = false;
   };
 
   systemd.services.newtab-dashboard = {
