@@ -23,5 +23,9 @@
   },
   "nvidiaInstaller": {
     "hash": "sha256-tfLi1dqENbMlOTBAFbib9+si/grsjNaQW3puip+bjxs="
+  },
+  "eacService": {
+    "url": "https://modules-cdn.eac-prod.on.epicgames.com/service/linux_x64/easyanticheat_eos_setup",
+    "hash": "sha256-98oWSxibiBl+2KcEG65UMQ9R2FntJoU8g3A+G+jUWAw="
   }
 }
