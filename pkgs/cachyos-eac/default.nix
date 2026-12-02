@@ -140,6 +140,23 @@ let
     '';
   };
 
+  # Binario oficial de Epic para el servicio helper de EAC Linux v2 (requerido
+  # cuando el lanzador corre en Flatpak/sandbox). `dontFixup = true` conserva el
+  # ELF intacto sin patchear; `programs.nix-ld` aporta `libsystemd.so.0`.
+  eacService = stdenvNoCC.mkDerivation {
+    pname = "easyanticheat-eos-service";
+    version = "2.0.0";
+    src = fetchurl {
+      inherit (sources.eacService) url hash;
+    };
+    dontUnpack = true;
+    dontFixup = true;
+
+    installPhase = ''
+      install -Dm755 "$src" "$out/bin/easyanticheat_eos"
+    '';
+  };
+
   # Verificador de requisitos EAC Linux v2 adaptado a las rutas de NixOS
   # (/boot/EFI/nixos/*-bzImage.efi y /etc/cachyos-eac/cachyos-eac-ca.crt).
   eacStatus = writeShellApplication {
@@ -346,6 +363,7 @@ in
     bootloader
     kernel
     nvidiaOpen
+    eacService
     eacStatus
     ;
 }

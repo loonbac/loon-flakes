@@ -5,7 +5,7 @@
 # sin recompilar ni alterar sus firmas criptográficas, junto con los parámetros de
 # kernel exigidos por EAC v2 (Secure Boot, TPM 2.0, Lockdown integrity, IOMMU, BPF LSM
 # y kexec desactivado).
-{ lib, pkgs, ... }:
+{ config, lib, pkgs, ... }:
 
 let
   cachyosEac = pkgs.callPackage ../../pkgs/cachyos-eac { };
@@ -63,10 +63,12 @@ in
 
   # Parámetros exigidos por EAC Linux v2. `lib.mkAfter` asegura que nuestro `lsm=`
   # quede al final de `/proc/cmdline` y prevalezca sobre el valor por defecto.
+  # EAC comprueba `intel_iommu=on` incluso en CPUs AMD (el kernel lo ignora sin efectos).
   boot.kernelParams = lib.mkAfter [
     "lockdown=integrity"
     "lsm=landlock,lockdown,yama,integrity,bpf"
     "iommu.passthrough=0"
+    "intel_iommu=on"
     "module.sig_enforce=1"
     "sysctl.kernel.kexec_load_disabled=1"
   ];
@@ -100,4 +102,52 @@ in
     pkgs.sbsigntool
     pkgs.tpm2-tools
   ];
+
+  # Servicio helper de EAC Linux v2 para lanzadores en sandbox (Flatpak / Epic
+  # Games Launcher). `nix-ld` aporta `libsystemd.so.0` sin patchear el binario
+  # oficial de Epic (`/usr/local/bin/easyanticheat_eos`), conservándolo intacto.
+  programs.nix-ld = {
+    enable = true;
+    libraries = [ pkgs.systemdLibs ];
+  };
+
+  systemd.sockets.easyanticheat_eos = {
+    description = "Easy Anti-Cheat (Epic Online Services) - starts the anti-cheat service when a protected game launches";
+    documentation = [ "https://easy.ac" ];
+    wantedBy = [ "sockets.target" ];
+    socketConfig = {
+      ListenSequentialPacket = "@easyanticheat_eos";
+    };
+  };
+
+  systemd.services.easyanticheat_eos = {
+    description = "Easy Anti-Cheat (Epic Online Services)";
+    documentation = [ "https://easy.ac" ];
+    requires = [ "easyanticheat_eos.socket" ];
+    unitConfig = {
+      ConditionPathExists = "/usr/local/bin/easyanticheat_eos";
+      StartLimitIntervalSec = 10;
+      StartLimitBurst = 20;
+    };
+    serviceConfig = {
+      ExecStart = "/usr/local/bin/easyanticheat_eos";
+      Type = "notify";
+      NotifyAccess = "main";
+      NonBlocking = true;
+      TimeoutStartSec = 10;
+      Environment = [ "EAC_MODE_SERVICE=1" ];
+    };
+  };
+
+  # Instala el binario oficial de Epic en `/usr/local/bin/easyanticheat_eos` y
+  # autoriza dinámicamente el UID del usuario principal (`config.loon.username`).
+  system.activationScripts.easyanticheatEos = ''
+    ${pkgs.coreutils}/bin/install -Dm755 \
+      "${cachyosEac.eacService}/bin/easyanticheat_eos" \
+      /usr/local/bin/easyanticheat_eos
+    ${pkgs.coreutils}/bin/install -d -m0755 /var/lib/easyanticheat_eos/authorizedusers
+    uid="$(${pkgs.coreutils}/bin/id -u ${lib.escapeShellArg config.loon.username} 2>/dev/null || echo 1000)"
+    ${pkgs.coreutils}/bin/touch "/var/lib/easyanticheat_eos/authorizedusers/$uid"
+    ${pkgs.coreutils}/bin/chmod 0644 "/var/lib/easyanticheat_eos/authorizedusers/$uid"
+  '';
 }
