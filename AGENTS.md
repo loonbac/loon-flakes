@@ -571,6 +571,13 @@ y `cert` (solo claves), leído de `modules/services/openssh/ssh-auth-mode`.
   los runtimes `GL/GL32.nvidia-<versión>` se instalan con la unidad idempotente
   `flatpak-declared-apps` de `hosts/saitina/gaming.nix`, derivando el nombre del
   runtime de `config.hardware.nvidia.package.version`.
+- **Primer `switch` a systemd-boot desde GRUB falla** (`Failed to install
+  bootloader`, exit status 1): el instalador de nixpkgs ejecuta `bootctl status`
+  y systemd 260 devuelve código 1 mientras la ESP no tiene cargador ni entradas
+  («0 entries, no entry could be determined as default»). No es un fallo de la
+  configuración. Se resuelve instalando el cargador una vez a mano
+  (`sudo bootctl --esp-path=/boot install`) y repitiendo el `switch`; el
+  `extraInstallCommands` reemplaza después ese binario por el firmado.
 
 ### Editar TS-Bypass de loon-laptop
 
