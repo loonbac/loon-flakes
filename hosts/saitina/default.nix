@@ -8,6 +8,7 @@
     ./monitor.nix
     ./platform.nix
     ./eac.nix
+    ./epic-fortnite.nix
     ./audio.nix
     ./gaming.nix
     ./games-disk.nix

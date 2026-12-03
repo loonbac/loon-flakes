@@ -574,6 +574,15 @@ y `cert` (solo claves), leído de `modules/services/openssh/ssh-auth-mode`.
   los runtimes `GL/GL32.nvidia-<versión>` se instalan con la unidad idempotente
   `flatpak-declared-apps` de `hosts/saitina/gaming.nix`, derivando el nombre del
   runtime de `config.hardware.nvidia.package.version`.
+- **El sandbox de Flatpak no ve `/nix/store`**: crea un `/nix` privado y vacío,
+  así que un runtime materializado con enlaces al store queda roto y Proton muere
+  con `exit 127` al hacer `exec` de `proton.epic` (Fortnite, 2026-12-03). La
+  solución es exponer en el override solo la ruta del store que el runtime
+  referencia (`epicFortnite.sandboxStorePaths` → `pkgs.proton-ge-bin.src`) y
+  resolver los enlaces del runtime contra ella; `compatibilitytool.vdf` se copia
+  real. Verificar dentro del sandbox con
+  `flatpak run --command=sh com.epicgames.launcher -c 'test -x <runtime>/proton.epic'`
+  y `python3 -c 'import protonfixes'`.
 - **Solo queda el kernel CachyOS**: `configurationLimit = 1` deja una única
   generación (la actual, con el kernel firmado) y el instalador borra de la ESP
   los `bzImage`/`initrd` de las anteriores. La entrada `NixOS-boot` de GRUB se

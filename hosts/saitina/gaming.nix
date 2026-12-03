@@ -18,6 +18,11 @@ let
     "runtime/org.freedesktop.Platform.GL.nvidia-${nvidiaFlatpakVer}/x86_64/1.4"
     "runtime/org.freedesktop.Platform.GL32.nvidia-${nvidiaFlatpakVer}/x86_64/1.4"
   ];
+
+  # El sandbox de Flatpak no ve `/nix/store`: sin esto el runtime GE que arma
+  # `epic-ge-runtime` queda con enlaces rotos y Fortnite muere con exit 127.
+  # Se expone solo el árbol de GE (ver epic-fortnite.nix), en solo lectura.
+  runtimeSandboxFs = lib.concatMapStringsSep ";" (p: "${p}:ro") config.epicFortnite.sandboxStorePaths;
 in
 {
   programs.steam.enable = true;
@@ -47,7 +52,7 @@ in
       # asi que el override de sistema se escribe en cada arranque. Tambien da
       # acceso a la biblioteca de juegos: EAC necesita rutas reales, no el portal.
       install -d -m 0755 /var/lib/flatpak/overrides
-      printf '[Context]\nunset-environment=WAYLAND_DISPLAY\nfilesystems=/home/saito/Games/DATA\n' > /var/lib/flatpak/overrides/com.epicgames.launcher
+      printf '[Context]\nunset-environment=WAYLAND_DISPLAY\nfilesystems=/home/saito/Games/DATA;/home/saito/.local/share/umu/eac_runtime:ro;%s\n' '${runtimeSandboxFs}' > /var/lib/flatpak/overrides/com.epicgames.launcher
     '';
   };
 
