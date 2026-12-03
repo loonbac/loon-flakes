@@ -553,8 +553,11 @@ y `cert` (solo claves), leído de `modules/services/openssh/ssh-auth-mode`.
 - **Activar Secure Boot (requiere estar frente a la máquina)**:
   1. Entrar al firmware y ponerlo en **Setup Mode** (borrar/restablecer claves).
   2. `sudo sbctl create-keys` y `sudo sbctl enroll-keys --microsoft`.
-  3. Inscribir la CA de CachyOS con la PK propia:
-     `sudo efi-updatevar -a -c "$(nix build --no-link --print-out-paths .#cachyos-eac.signingKey)/share/cachyos-eac/cachyos-eac-ca.crt" -k /var/lib/sbctl/keys/PK/PK.key db`
+  3. Inscribir la CA de CachyOS con la PK propia (la activación deja el PEM en
+     `/var/lib/sbctl/keys/custom/db/cachyos-eac-ca.crt`; `efitools` aporta
+     `efi-updatevar`, y hay que quitar el flag inmutable de la variable):
+     `sudo chattr -i /sys/firmware/efi/efivars/db-*`
+     `sudo efi-updatevar -a -c /var/lib/sbctl/keys/custom/db/cachyos-eac-ca.crt -k /var/lib/sbctl/keys/PK/PK.key db`
   4. Activar Secure Boot en el firmware y reiniciar.
   5. Poner `enforceSignatures = true` en `hosts/saitina/eac.nix` y `rebuild`
      (antes de eso el kernel arranca sin `lockdown`/`sig_enforce`, para no

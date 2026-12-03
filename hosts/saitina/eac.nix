@@ -149,16 +149,22 @@ in
   # symlink: el sandbox Landlock de `sbctl` solo lee bajo `/var/lib/sbctl` y no
   # sigue enlaces hacia `/nix/store`).
   system.activationScripts.cachyosEacKey = ''
-    rm -f /var/lib/sbctl/keys/custom/db/cachyos-eac-ca.der
+    rm -f /var/lib/sbctl/keys/custom/db/cachyos-eac-ca.der \
+          /var/lib/sbctl/keys/custom/db/cachyos-eac-ca.crt
     ${pkgs.coreutils}/bin/install -Dm644 \
       "${cachyosEac.signingKey}/share/cachyos-eac/cachyos-eac-ca.der" \
       /var/lib/sbctl/keys/custom/db/cachyos-eac-ca.der
+    # PEM para `efi-updatevar -c`, que no lee DER.
+    ${pkgs.coreutils}/bin/install -Dm644 \
+      "${cachyosEac.signingKey}/share/cachyos-eac/cachyos-eac-ca.crt" \
+      /var/lib/sbctl/keys/custom/db/cachyos-eac-ca.crt
   '';
 
   environment.systemPackages = [
     cachyosEac.eacStatus
     pkgs.sbctl
     pkgs.sbsigntool
+    pkgs.efitools # efi-updatevar: inscribe la CA de CachyOS en db
     pkgs.tpm2-tools
   ];
 
