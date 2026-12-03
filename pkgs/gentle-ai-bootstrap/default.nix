@@ -58,6 +58,25 @@ let
     "npm:pi-btw"
     "npm:pi-commandcode-provider"
     "npm:pi-secrets"
+    # El provider de Mistral Vibe que habla POST /v1/conversations (bolsa Vibe
+    # & Studio) en vez de /v1/chat/completions (bolsa API, agotada). Se declara
+    # como spec `git:` **sin ref**, igual que el resto de paquetes de Pi sin
+    # canal npm: no es un pin, sigue la rama por defecto del repositorio, y
+    # `pi update` es la única vía que lo avanza.
+    #
+    # No se empaqueta en pkgs/ como pi-jev-context-guard: ese patrón existe
+    # para código que vive en este repo. Este paquete vive en su propio
+    # repositorio privado, y un `fetchFromGitHub` exigiría fijar un hash por
+    # revisión, que es exactamente el pin manual que la política de versiones
+    # prohíbe. El clon usa el credential helper de gh ya configurado en
+    # ~/.gitconfig (rama main).
+    #
+    # La instalación es perezosa: el bootstrap solo escribe el spec en
+    # settings.packages y Pi lo clona en el primer arranque que lo necesite
+    # (`resolvePackageSources` → `installGit`). Si en ese momento no hay red,
+    # Pi lo reporta como installFailure y sigue arrancando: la activación no
+    # falla y el paquete se reintenta en el siguiente arranque.
+    "git:github.com/loonbac/pi-mistral-vibe-provider"
     "@HOME@/.local/share/loon-pi-packages/pi-jev-context-guard"
     "@HOME@/.local/share/loon-pi-packages/pi-ghost-tools"
   ];
@@ -72,6 +91,7 @@ let
     "pi-btw"
     "pi-commandcode-provider"
     "pi-secrets"
+    "pi-mistral-vibe-provider"
     "pi-jev-context-guard"
     "pi-ghost-tools"
   ];
