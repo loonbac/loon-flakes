@@ -139,8 +139,8 @@ línea en `~/.config/nixos-updates-gate-allow`.
 
 ## Estándares de arquitectura (manifiesto de modularidad)
 
-El manifiesto del home (`~/AGENTS.md`, «Modularidad Cohesiva y Componentes
-Reutilizables») aplica a este repo traducido a Nix: un **módulo** es un módulo
+El manifiesto de arquitectura (`~/manifesto-modularidad.md`, «Arquitectura modular
+para edición localizada») aplica a este repo traducido a Nix: un **módulo** es un módulo
 Nix, un **componente reutilizable** es un paquete de `pkgs/` y el **producto**
 es la configuración del sistema. Regla central: juntar lo que cambia por la
 misma razón y separar lo que tiene dueño, dependencias o ciclo de vida propios.
@@ -213,7 +213,7 @@ misma razón y separar lo que tiene dueño, dependencias o ciclo de vida propios
 | Sin duplicación | Parcial | `fish` unificado (se instalaba por tres vías: `systemPackages`, `programs.fish` y el shell del usuario). `ghostty`/`yazi`/`notepad-next` **no** estaban duplicados: sus módulos solo escriben configuración y referencian el binario. Sigue pendiente el patrón de tmpfiles repetido |
 | Sin abstracciones muertas | Parcial | `pkgs/vision-cursor/` retirado (huérfano real: sin consumidor en el árbol vivo). Siguen los overlays exportados sin consumidor y virtualbox/waydroid/wine globales |
 | Verificación proporcionada | Cumple | checks de niri/tmpfiles/tests, y `checks.${system}` del flake evalúa ambos hosts sin construirlos (`nix flake check --no-build`) |
-| Cambios acotados | Práctica | se exige en cada tarea (sección 6.3 del manifiesto) |
+| Cambios acotados | Práctica | se exige en cada tarea (sección 3 del manifiesto, «Durante la edición: contención») |
 
 ### Deudas conocidas (orden de abordaje sugerido)
 
@@ -644,8 +644,10 @@ y `cert` (solo claves), leído de `modules/services/openssh/ssh-auth-mode`.
   Configuración aplicada: `compaction.reserveTokens = 16384` global (los modelos pequeños, 65k y
   262k, no toleran un reserve alto) y **`modelOverrides` con `reserveTokens: 850000`** para cada
   modelo de 1M de contexto (`opencode-go/deepseek-v4.1-flash`, `workbuddy/*`, `commandcode/*`,
-  `intern-ai/*`, `river2/*`, `river3/*`). Eso compacta a ~150k. Ahorro proyectado: 55 % del
+  `intern-ai/*`). Eso compacta a ~150k. Ahorro proyectado: 55 % del
   coste.
+- **`river2`/`river3` retirados**: `mergeModels` es aditivo (`Object.assign`), así que quitar el
+  manifiesto **no** borra sus entradas de `~/.pi/agent/models.json`.
 - **Compactación de Pi: el ajuste que más ahorra** (`~/.pi/agent/settings.json`, no en Nix).
   Por defecto `reserveTokens = 16384`, así que con un modelo de 1M de contexto Pi compacta recién
   a **983 616 tokens**. Los logs del 2026-10 mostraron compactaciones con `tokensBefore` mediano de
@@ -896,3 +898,109 @@ scp -i ~/.ssh/id_ed25519 <archivo> loonbac@192.168.0.2:/home/loonbac/.nixos/<rut
   `read -rsp` + `tee` (nunca `systemd-run ... --token`).
 - `loon-launch` tiene acciones de poder (`>` → apagar/reiniciar/hibernar/...);
   al editar, no romper la ejecución vía `sh -c`.
+
+<!-- reglas-comunes v1: inicio. Fuente: ~/manifesto-modularidad.md. No editar a mano: se actualiza desde la plantilla. -->
+## Reglas comunes de agentes
+
+### Estados explícitos: sin máquinas de estado implícitas
+
+Un agente que «arregla» un caso tiende a añadir una bandera, un campo opcional o un «si existe
+el archivo X, haz A». Cada uno es un estado escondido, y juntos forman una máquina de estados
+que nadie escribió: combinaciones imposibles que el código permite y transiciones repartidas
+en `if` por todo el repo. Es la fuente más común de «arreglé una cosa y rompí otra».
+
+**Señales de una máquina de estados implícita:**
+- Dos o más booleanos que describen la misma cosa (`isLoading`, `hasError`, `isDone`).
+- Un campo opcional cuya presencia indica una fase (`paid_at != null` significa «pagado»).
+- La existencia de un archivo, lock o marcador como estado (`if exists(".done")`).
+- Un estado en texto comparado en varios lugares (`status == "sent"`).
+- Banderas de «ya pasó» (`alreadyRan`, `retried`, `initialized`) u orden obligatorio de
+  llamadas («llamar a `init` antes de `run`»).
+- Condiciones combinadas sobre el mismo concepto (`if a && !b && c`).
+
+**Qué hacer:**
+1. **Un solo tipo con todos los estados,** con los datos de cada uno: `enum` de Rust con
+   payload, unión discriminada en TypeScript. Así no se puede representar una combinación
+   imposible (no hay `Pagado` sin fecha de pago).
+2. **Una sola función de transición** `(estado, evento) → nuevo estado | error`. Es el único
+   lugar que cambia el estado. Una transición no válida devuelve un error con nombre; nunca se
+   ignora en silencio.
+3. **`match`/`switch` exhaustivos, sin comodín** (`_ =>`, `default`) sobre el tipo de estado:
+   cuando se añade un estado, el compilador lista cada lugar que debe decidir qué hacer con él.
+4. **El estado persistido se guarda explícito:** una columna o campo con el valor del tipo,
+   escrito de forma atómica, no deducido de qué archivos o campos existen. Si un sistema externo
+   impone marcadores en disco, una sola función los lee y devuelve el tipo de estado.
+5. **Una prueba por transición,** incluidas las prohibidas.
+
+**Reglas para el agente:**
+- **Antes de añadir una bandera,** un opcional-como-fase o un chequeo de existencia de archivo
+  para un concepto que ya tiene estado: no. Se añade un estado o un evento al tipo existente.
+  Si el estado todavía es implícito, hacerlo explícito es parte de la tarea.
+- **Al tocar código que ramifica sobre estado,** buscar las señales de arriba en ese módulo.
+- **Después de editar,** revisar el diff buscando banderas, opcionales y chequeos de archivos
+  nuevos. Cada uno se justifica como independiente o se convierte en estado del tipo.
+- **No sobreaplicarlo:** un booleano realmente independiente (un ajuste on/off) es solo un
+  booleano. El criterio: hay combinaciones que no deberían existir, o la misma condición se
+  repite en dos o más lugares.
+- **Llevarlo a lint** (una corrección se vuelve un check, no otra línea de este archivo): `@typescript-eslint/switch-exhaustiveness-check`
+  en TypeScript; `clippy::wildcard_enum_match_arm` en Rust, sobre los tipos de estado.
+
+### CI local con atestación firmada
+
+**Las comprobaciones corren antes del commit y antes del PR, en nixos-laptop o en esta PC.
+CI no las vuelve a ejecutar: solo verifica, en segundos, una atestación firmada de que
+corrieron y pasaron sobre ese árbol exacto.** Nunca mandar trabajo a un runner remoto que
+tarda decenas de minutos para «ver si pasa»: es lento y casi imposible de depurar.
+
+**Montar o cambiar CI, o cuando el proyecto pasa a ser serio** (usuarios reales, despliegue, datos
+o dinero ajenos, varias personas o agentes): cargar antes la skill `ci-rapido`
+(`~/.agents/skills/ci-rapido/SKILL.md`). Fija la meta (veredicto en menos de 1 min de mediana y
+menos de 2 en el p95), las reglas para que el CI no mienta y el método: medir, atacar el tramo
+más lento, un PR por mejora con números de antes y después.
+
+#### Dónde corren
+
+1. **nixos-laptop**, por Tailscale: `loonbac@100.81.168.104` (sin contraseña). Es el valor
+   por defecto de `ci/ci-local`; otro host con `CI_LOCAL_HOST`.
+2. **Si no funciona** (no conecta o no puede preparar el árbol), `ci/ci-local` cae solo a
+   esta PC y lo deja escrito en la atestación (`host local:<nombre>`). Decirlo en el reporte.
+- **Sudo en el laptop:** nunca `sudo -S` ni contraseñas en comandos. Si un check necesita
+  sudo allí, detenerse y pedírselo al usuario.
+
+#### Flujo, en este orden
+
+1. `git add` del trabajo.
+2. `ci/ci-local`: comprueba el árbol **staged** en una copia limpia y, si todo pasa, firma la
+   atestación. Los cambios sin stage no se comprueban.
+3. `git commit`. El commit tiene el mismo árbol, así que la atestación vale para él. Cualquier
+   cambio posterior (amend, rebase con conflictos) cambia el árbol: volver al paso 2.
+4. `ci/ci-local --push <remote>` y después el push de la rama. El hook `pre-push` rechaza una
+   rama cuyo último commit no tenga atestación válida.
+5. PR. El job `attestation` de CI verifica la firma, el árbol y que corrió `ci/checks`
+   completo.
+
+#### Reglas
+
+- **`ci/checks` es la única lista de comprobaciones**, una por línea: lint, tipos, pruebas y
+  build. Lo que hoy corre en un workflow y no está en `ci/checks` es un hueco: moverlo.
+- **Un check falla:** depurar aquí, con el log `.git/ci-local/logs/<árbol>.log`. Nunca empujar
+  para que CI lo descubra.
+- **Prohibido:** firmar o editar notas `refs/notes/ci-local` a mano, `git push --no-verify`
+  para saltarse el hook, y cambiar `ci/allowed_signers` en el mismo PR que necesita esa llave
+  (CI confía solo en las llaves de la rama base).
+- **Lo que no puede correr en Linux** (instalador Windows, firma de release, macOS) se queda en
+  CI como empaquetado o release, nunca como puerta del PR. Anotarlo en este archivo.
+- **Límite declarado:** la atestación prueba que el dueño de la llave corrió esos checks sobre
+  ese árbol. No protege contra el dueño de la llave: por eso solo `ci/ci-local` firma.
+
+#### Adoptarlo en un repo (cambio aparte, propuesto al usuario)
+
+1. Copiar el kit de `~/plantilla-ci-local/`: `ci-local` y `verify-attestation` a `ci/`,
+   `pre-push` a `ci/hooks/`, `attestation.yml` a `.github/workflows/`.
+2. Escribir `ci/checks` con los comandos que corren hoy los workflows y que funcionan en Linux.
+   Opcional: `ci/env` (prefijo, p. ej. `nix develop -c`) y `ci/keep` (cachés entre corridas).
+3. `ci/allowed_signers`: `loonbac namespaces="ci-local" <contenido de ~/.ssh/id_ed25519.pub>`.
+4. `git config core.hooksPath ci/hooks` (revisar antes si el repo ya usa otros hooks).
+5. Correr el flujo completo una vez, con evidencia. Después, quitar de los workflows viejos
+   los jobs que ya están en `ci/checks` y marcar `attestation` como check requerido.
+<!-- reglas-comunes v1: fin -->
