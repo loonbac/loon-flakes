@@ -77,6 +77,7 @@ let
     # Pi lo reporta como installFailure y sigue arrancando: la activación no
     # falla y el paquete se reintenta en el siguiente arranque.
     "git:github.com/loonbac/pi-mistral-vibe-provider"
+    "git:github.com/loonbac/pi-night-shift"
     "@HOME@/.local/share/loon-pi-packages/pi-jev-context-guard"
     "@HOME@/.local/share/loon-pi-packages/pi-ghost-tools"
   ];
@@ -92,6 +93,7 @@ let
     "pi-commandcode-provider"
     "pi-secrets"
     "pi-mistral-vibe-provider"
+    "pi-night-shift"
     "pi-jev-context-guard"
     "pi-ghost-tools"
   ];
