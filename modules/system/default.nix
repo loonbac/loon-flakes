@@ -80,6 +80,12 @@
     "L+ /usr/bin/tar - - - - ${pkgs.gnutar}/bin/tar"
     "L+ /bin/bash - - - - ${pkgs.bash}/bin/bash"
     "L+ /usr/bin/bash - - - - ${pkgs.bash}/bin/bash"
+
+    # /tmp debe ser world-writable con sticky bit (1777, root). gentle-pi
+    # rechaza un /tmp con otro modo (phase=registry, unsafe_path) y el
+    # transporte de sesiones falla al arrancar. `z` fuerza el modo en cada
+    # ejecución de tmpfiles; con `q` solo se fijaba al crear el directorio.
+    "z /tmp 1777 root root -"
   ];
 
   # ---- Keyring del sistema (requisito de Settings Sync de VS Code) ----
