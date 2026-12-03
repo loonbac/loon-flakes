@@ -20,7 +20,7 @@ let
   # NVIDIA firmados si la CA no está en el firmware, y la GTX 1070 se queda sin
   # driver (sin pantalla). Procedimiento en AGENTS.md («Fortnite / EAC»);
   # ponerlo en `true` y `rebuild` como último paso.
-  enforceSignatures = false;
+  enforceSignatures = true;
 
   cachyosKernelPackages = (pkgs.linuxPackagesFor cachyosEac.kernel).extend (
     _final: _prev: {
