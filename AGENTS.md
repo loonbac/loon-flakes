@@ -521,6 +521,57 @@ y `cert` (solo claves), leído de `modules/services/openssh/ssh-auth-mode`.
   NixOS (parte de `hostname`) no acepta; cae al nombre corto y no afecta al
   funcionamiento. No se parchea el binario por esto.
 
+### Fortnite / Easy Anti-Cheat Linux v2 (kernel CachyOS firmado)
+
+- **Origen**: portado de `loonbac/loon-flakes` (commits del kernel CachyOS EAC,
+  servicio helper y Epic/Flatpak) a `saitina`. El paquete vive en
+  `pkgs/cachyos-eac/` y la composición del host en `hosts/saitina/eac.nix`.
+- **Qué exige EAC v2**: Secure Boot activo, kernel firmado por una CA inscrita en
+  `db`, TPM 2.0, `lockdown=integrity`, IOMMU, BPF LSM, firmas de módulos y
+  kexec desactivado. Por eso el arranque no usa GRUB: usa el
+  `systemd-bootx64.efi.signed` de CachyOS.
+- **Paquetes binarios, nunca recompilados**: `linux-cachyos-eac`,
+  `linux-cachyos-eac-nvidia-580xx`, `systemd-boot-cachyos-signed` y
+  `cachyos-eac-signing-key` se descargan del repo de CachyOS con hash en
+  `pkgs/cachyos-eac/sources.json`. Alterar un byte rompe la cadena verificada
+  por el firmware y por Epic.
+- **GPU**: la variante de módulos se elige por arquitectura. `nvidia-open` cubre
+  Turing o posterior; `nvidia-580xx` es la última con soporte Pascal (GTX 10xx),
+  que es la de `saitina`. El *userspace* debe ser **exactamente** la versión de
+  los módulos (`sources.nvidiaVersion`, hoy 580.196.07), no el `legacy_580` de
+  nixpkgs (580.178.04): una diferencia de parche hace que el driver no hable con
+  el módulo.
+- **Emparejado en Nix**: se construye el userspace con
+  `cachyosKernelPackages.nvidiaPackages.mkDriver` y se sustituye
+  `hardware.nvidia.package.mod` por el paquete firmado. `hardware.nvidia.open =
+  false` y `gsp.enable = false` (Pascal no usa GSP; si no, falla la aserción
+  «does not provide a GSP firmware»).
+- **Módulos out-of-tree**: bajo `module.sig_enforce=1` nada sin firma carga.
+  `virtualisation.virtualbox.host` y `hardware.xpadneo` se apagan en `eac.nix`
+  (el mando Xbox pasa al driver `xpad` del kernel). Recuperar xpadneo exige
+  firmarlo con una clave propia inscrita en `db`.
+- **Activar Secure Boot (requiere estar frente a la máquina)**:
+  1. Entrar al firmware y ponerlo en **Setup Mode** (borrar/restablecer claves).
+  2. `sudo sbctl create-keys` y `sudo sbctl enroll-keys --microsoft`.
+  3. Inscribir la CA de CachyOS con la PK propia:
+     `sudo efi-updatevar -a -c "$(nix build --no-link --print-out-paths .#cachyos-eac.signingKey)/share/cachyos-eac/cachyos-eac-ca.crt" -k /var/lib/sbctl/keys/PK/PK.key db`
+  4. Activar Secure Boot en el firmware y reiniciar.
+  5. Poner `enforceSignatures = true` en `hosts/saitina/eac.nix` y `rebuild`
+     (antes de eso el kernel arranca sin `lockdown`/`sig_enforce`, para no
+     quedarse sin driver si la CA aún no está en `db`).
+  6. `sudo eac-status`: debe pasar todo (Secure Boot, CA en db, firmas,
+     cmdline, lockdown, IOMMU, PCR7).
+- **Windows**: tiene su propia ESP (nvme0n1p1), así que systemd-boot no lo
+  autodetecta. `hosts/saitina/eac.nix` replica `\EFI\Microsoft` en la ESP de
+  NixOS (montando la de Windows en solo lectura) y declara la entrada
+  `windows.conf`. La ESP original queda intacta: el firmware sigue ofreciendo
+  «Windows Boot Manager» por F11 si la copia quedara vieja tras un cambio de
+  BCD en Windows.
+- **Flatpak**: nixpkgs retiró `services.flatpak.packages`; Epic Games Launcher y
+  los runtimes `GL/GL32.nvidia-<versión>` se instalan con la unidad idempotente
+  `flatpak-declared-apps` de `hosts/saitina/gaming.nix`, derivando el nombre del
+  runtime de `config.hardware.nvidia.package.version`.
+
 ### Editar TS-Bypass de loon-laptop
 
 - **Módulo/servicio**: `modules/services/tailscale/default.nix` define
@@ -920,6 +971,16 @@ y `cert` (solo claves), leído de `modules/services/openssh/ssh-auth-mode`.
   desaparición silenciosa de la transición. Verificación:
   `mpv --hwdec=auto-safe --vf='lavfi=[...]' --msg-level=all=v --log-file=…`
   muestra `failed to configure the filter graph`.
+- **El kernel CachyOS EAC no trae `kernel.dev`**: es un binario precompilado sin
+  árbol de build, así que cualquier módulo out-of-tree (`xpadneo`, `vboxdrv`)
+  falla la evaluación con `attribute 'dev' missing`. No se resuelve añadiendo
+  headers a medias: bajo `module.sig_enforce=1` esos módulos tampoco cargarían.
+  La salida correcta es apagarlos en `hosts/saitina/eac.nix` (o firmarlos con
+  una clave propia inscrita en `db`).
+- **Los módulos NVIDIA firmados de CachyOS solo existen por rama**:
+  `linux-cachyos-eac-nvidia-open` (Turing+) y `linux-cachyos-eac-nvidia-580xx`
+  (Pascal y anteriores). No hay variante genérica; si cambia la GPU hay que
+  cambiar de paquete en `sources.json` y volver a emparejar el userspace.
 
 ---
 

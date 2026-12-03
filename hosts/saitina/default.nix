@@ -7,6 +7,7 @@
     ./hardware-configuration.nix
     ./monitor.nix
     ./platform.nix
+    ./eac.nix
     ./audio.nix
     ./gaming.nix
     ./games-disk.nix
@@ -36,26 +37,13 @@
   users.users.root.initialPassword = "saito";
 
   # -------------------------------------------------------------- arranque
-  # GRUB EFI sobre la ESP nueva (nvme0n1p6). Windows tiene su PROPIA ESP
-  # (nvme0n1p4), así que la entrada se declara por UUID en vez de os-prober.
-  boot.loader.efi.canTouchEfiVariables = true;
-  boot.loader.grub = {
-    enable = true;
-    efiSupport = true;
-    device = "nodev";
-    configurationLimit = 3;
-    useOSProber = false;
-    extraEntries = ''
-      menuentry "Windows Boot Manager" --class windows --class os {
-        insmod part_gpt
-        insmod fat
-        insmod chain
-        search --no-floppy --fs-uuid --set=root D4D0-8DAC
-        chainloader /EFI/Microsoft/Boot/bootmgfw.efi
-      }
-    '';
-  };
-  boot.loader.timeout = 10;
+  # El cargador ya no es GRUB: EAC Linux v2 exige Secure Boot y un bootloader
+  # firmado por la CA de CachyOS. Todo el arranque (kernel CachyOS EAC,
+  # systemd-boot firmado, parámetros de kernel) vive en ./eac.nix.
+  #
+  # Windows tiene su PROPIA ESP (nvme0n1p1), así que systemd-boot no lo
+  # autodetecta: `./eac.nix` replica `\EFI\Microsoft` en esta ESP y declara la
+  # entrada del menú, sin tocar la ESP original (sigue disponible por F11).
 
   # FAT32 no tiene permisos POSIX: sintetizarlos restrictivos.
   fileSystems."/boot".options = lib.mkForce [ "umask=0077" ];

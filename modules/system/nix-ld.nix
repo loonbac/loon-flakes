@@ -51,6 +51,10 @@
       # libICE.so.6 y sin ella la app aborta al crear la ventana.
       libICE
       libSM
+      # Easy Anti-Cheat (helper `easyanticheat_eos` en /usr/local/bin): el ELF
+      # oficial de Epic se enlaza contra libsystemd.so.0 y no está patcheado,
+      # así que nix-ld debe aportarla.
+      systemdLibs
     ];
   };
 }

@@ -1,0 +1,31 @@
+{
+  "kernelVersion": "7.3.5",
+  "modDirVersion": "7.3.5-2-cachyos-eac",
+  "nvidiaVersion": "580.196.07",
+  "mirror": "https://cdn77.cachyos.org/repo/x86_64/cachyos",
+  "packages": {
+    "signingKey": {
+      "file": "cachyos-eac-signing-key-1-2-any.pkg.tar.zst",
+      "hash": "sha256-qnr47+0KwggYoPxCMiFQckI3arqzJJusQVJN3ztLxI0="
+    },
+    "bootloader": {
+      "file": "systemd-boot-cachyos-signed-262.2_1-1-x86_64.pkg.tar.zst",
+      "hash": "sha256-VVOov5qZydkkFEFOmRT7A1YIrr8AnDea8NNnJXqt/KY="
+    },
+    "kernel": {
+      "file": "linux-cachyos-eac-7.3.5-2-x86_64.pkg.tar.zst",
+      "hash": "sha256-i5PoJSXsbmdX1rHY+yLGG0cJ+7YjmuqZEX6d+ZIHi/k="
+    },
+    "nvidia580xx": {
+      "file": "linux-cachyos-eac-nvidia-580xx-7.3.5-2-x86_64.pkg.tar.zst",
+      "hash": "sha256-f967lxeQuXJ6+PtWCf+q7SH3/6ASNZtksUlgmvsddiQ="
+    }
+  },
+  "nvidiaInstaller": {
+    "hash": "sha256-CqsFGNtTz3PEEtx/MrvIUMqV6DnYkj0N5L/0LByRac4="
+  },
+  "eacService": {
+    "url": "https://modules-cdn.eac-prod.on.epicgames.com/service/linux_x64/easyanticheat_eos_setup",
+    "hash": "sha256-98oWSxibiBl+2KcEG65UMQ9R2FntJoU8g3A+G+jUWAw="
+  }
+}

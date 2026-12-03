@@ -40,14 +40,9 @@
   '';
 
   # GTX 1070 = Pascal: la rama 595 ya no la soporta, así que el driver
-  # propietario es el único válido. modesetting habilita KMS (necesario
-  # para niri sobre Wayland).
-  services.xserver.videoDrivers = [ "nvidia" ];
-  hardware.nvidia = {
-    open = false;
-    modesetting.enable = true;
-    package = config.boot.kernelPackages.nvidiaPackages.legacy_580;
-  };
+  # propietario es el único válido. La configuración NVIDIA vive en ./eac.nix
+  # junto al kernel firmado, porque el userspace y los módulos deben coincidir
+  # exactamente con la versión 580.196.07 de CachyOS.
 
   # El equipo no tiene partición swap: swap comprimida en RAM.
   zramSwap = {
