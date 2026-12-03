@@ -56,8 +56,9 @@ in
   boot.loader.grub.enable = lib.mkForce false;
   boot.loader.systemd-boot = {
     enable = true;
-    # La ESP (/boot, 1 GiB) comparte espacio con los kernels de NixOS.
-    configurationLimit = 3;
+    # Solo se conserva la generación actual: el único kernel del sistema es el
+    # firmado de CachyOS (no queda ninguna entrada del kernel de nixpkgs).
+    configurationLimit = 1;
     # Impide editar la línea de comandos del kernel en el menú de arranque.
     editor = false;
     extraInstallCommands = ''

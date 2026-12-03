@@ -571,6 +571,14 @@ y `cert` (solo claves), leído de `modules/services/openssh/ssh-auth-mode`.
   los runtimes `GL/GL32.nvidia-<versión>` se instalan con la unidad idempotente
   `flatpak-declared-apps` de `hosts/saitina/gaming.nix`, derivando el nombre del
   runtime de `config.hardware.nvidia.package.version`.
+- **Solo queda el kernel CachyOS**: `configurationLimit = 1` deja una única
+  generación (la actual, con el kernel firmado) y el instalador borra de la ESP
+  los `bzImage`/`initrd` de las anteriores. La entrada `NixOS-boot` de GRUB se
+  elimina de la NVRAM con `efibootmgr -b 0001 -B` (usar la copia de nixpkgs:
+  `nix-build --no-out-link -E 'with import <nixpkgs> {}; efibootmgr'`). Tras
+  reiniciar, `sudo nix-collect-garbage -d` borra del store el kernel de nixpkgs:
+  mientras se siga ejecutando el kernel viejo, `/run/booted-system` lo mantiene
+  vivo.
 - **Primer `switch` a systemd-boot desde GRUB falla** (`Failed to install
   bootloader`, exit status 1): el instalador de nixpkgs ejecuta `bootctl status`
   y systemd 260 devuelve código 1 mientras la ESP no tiene cargador ni entradas
