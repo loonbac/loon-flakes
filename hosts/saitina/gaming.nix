@@ -42,6 +42,12 @@ in
       flatpak remote-add --system --if-not-exists flathub \
         https://dl.flathub.org/repo/flathub.flatpakrepo
       flatpak install --system --noninteractive flathub ${lib.escapeShellArgs flatpakApps}
+      # Proton no debe heredar WAYLAND_DISPLAY: activa su driver Wayland y falla
+      # sin display (nodrv_CreateWindow). Flatpak no permite esta clave por CLI,
+      # asi que el override de sistema se escribe en cada arranque. Tambien da
+      # acceso a la biblioteca de juegos: EAC necesita rutas reales, no el portal.
+      install -d -m 0755 /var/lib/flatpak/overrides
+      printf '[Context]\nunset-environment=WAYLAND_DISPLAY\nfilesystems=/home/saito/Games/DATA\n' > /var/lib/flatpak/overrides/com.epicgames.launcher
     '';
   };
 
