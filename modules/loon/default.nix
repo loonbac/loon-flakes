@@ -69,7 +69,7 @@
     type = lib.types.bool;
     default = config.loon.personal.enable;
     description = ''
-      Providers de Pi de loonbac (mistral-vibe, inception): su estructura,
+      Providers de Pi de loonbac (inception): su estructura,
       costes y mapas de thinking. Las claves las pone cada uno en su propio
       home (~/.config/<nombre>/api-key, 0600); sin el archivo la entrada no
       autentica, pero tampoco rompe al resto.
