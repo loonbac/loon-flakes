@@ -513,6 +513,7 @@ y `cert` (solo claves), leído de `modules/services/openssh/ssh-auth-mode`.
 - **Archivo**: `hosts/nixos-pc/virtualisation.nix`.
 - **Razón**: el kernel de nixos-pc arranca con `module.sig_enforce=1` y `lockdown=integrity` (`hosts/nixos-pc/eac.nix`), así que solo acepta módulos firmados por la CA de CachyOS EAC. VirtualBox (`vboxdrv`) y VMware (`vmmon`/`vmnet`) necesitan módulos fuera del árbol sin esa firma, por eso son incompatibles; KVM (`kvm`/`kvm_amd`) viene en el kernel y ya llega firmado. No se declara ningún `boot.extraModulePackages`. Los juegos con EAC tampoco corren dentro de la VM: el invitado no expone el entorno firmado que EAC espera.
 - **GUI**: GNOME Boxes. virt-manager retirado por ser demasiado técnico.
+- **Gotcha qemu:///session (RLIMIT_CORE)**: la política de coredump (`modules/system/coredump.nix`) deja el RLIMIT_CORE duro de la sesión en 0 y libvirt intenta subirlo a unlimited al arrancar la VM → `cannot limit core file size ... Operation not permitted` y la VM no arranca. Se arregla con `max_core = 0` en `~/.config/libvirt/qemu.conf` (sembrado por tmpfiles en `hosts/nixos-pc/virtualisation.nix`) y reiniciando la sesión de virtqemud.
 - **Verificación**: `virsh -c qemu:///system list --all`, `/dev/kvm`, `lsmod | grep kvm`, `gnome-boxes` abre.
 
 ### Editar TS-Bypass de loon-laptop
