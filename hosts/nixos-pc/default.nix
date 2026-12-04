@@ -17,6 +17,7 @@
     ./cloudflared.nix
     ./creator.nix
     ./mdm-respaldo.nix
+    ./virtualisation.nix
   ];
 
   networking.hostName = "nixos-pc";
