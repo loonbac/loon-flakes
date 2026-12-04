@@ -13,16 +13,38 @@
 #      (name="/tmp"). Purpose: identify the writer.
 #
 #   2. GUARD (mitigation): a oneshot service on a 1-minute timer (AccuracySec 15s)
-#      reads /tmp's mode; when it is not 1777 it logs a loud warning via
-#      `logger -t tmp-mode-guard` naming the observed mode and restores 1777 via
+#      reads /tmp's mode; when it is not 1777 it captures the audit provenance of
+#      the change (comm/exe/pid/ppid/auid of the culprit, paired by audit serial),
+#      logs it on one line via `logger -t tmp-mode-guard`, and restores 1777 via
 #      the tmpmode-restore helper. Purpose: stop the breakage while the culprit
-#      is unknown.
+#      is unknown, and leave usable provenance of who caused each drift.
 #
 # Measured 2026-12-04 with the old watch rule (`-w /tmp -p a -k tmpmode`): records
 # were SYSCALL-only (no type=PATH), so the changed object was never named, and the
 # guard's own restore appeared as comm="chmod", polluting the culprit search. The
 # path-based rules below emit name="/tmp" PATH records, and the restore binary
 # below makes the guard's own records read comm="tmpmode-restore".
+#
+# Also measured 2026-12-04: the PATH record of a /tmp attribute change does NOT
+# carry the "tmpmode" key (`journalctl -g tmpmode` finds no name="/tmp"), so the
+# guard matches the object by name, not by key. PATH and SYSCALL records of one
+# event reach the journal as separate entries sharing the audit serial in
+# msg=audit(<sec>.<msec>:<serial>); the guard pairs them by serial.
+#
+# Deliberate-test opt-out: the guard previously erased the provenance of deliberate
+# `chmod 700 /tmp` tests (it repaired them and logged only a generic warning). A
+# marker — /run/tmp-mode-guard.test, or TMP_MODE_GUARD_TEST=1 in the environment
+# (e.g. `systemctl set-environment TMP_MODE_GUARD_TEST=1` before a manual
+# `systemctl start tmp-mode-guard.service`) — makes the guard log under the distinct
+# tag "tmp-mode-guard-test", so `journalctl -t tmp-mode-guard` shows only
+# unexplained drift. /run was chosen over /tmp because a consumer forbids the guard
+# from writing state under /tmp; /run is tmpfs, so the marker needs no setup, no
+# persistence, and disappears on reboot. The guard itself only reads the marker.
+#
+# LIMIT: this guard covers system-level drift of /tmp's mode only. The same
+# breakage (EACCES on temp files) also appears when a caller falls back to /tmp
+# because TMPDIR is unset in its environment; that per-process failure mode is NOT
+# visible to this guard and is not fixed here.
 #
 # The canonical mode rule stays in modules/system/default.nix
 # (`z /tmp 1777 root root -`); this module only matches that target mode and does
@@ -46,12 +68,47 @@ let
   '';
 
   # Minimal, dependency-free guard: stat the mode, and only when it drifted,
-  # warn loudly and restore 1777 through the uniquely-named helper.
-  # No state is written under /tmp.
+  # capture the audit provenance, warn loudly, and restore 1777 through the
+  # uniquely-named helper.
+  # No state is written under /tmp: the audit trail is read from the journal and
+  # the only on-disk marker (the deliberate-test opt-out) lives in /run.
   guardScript = pkgs.writeShellScript "tmp-mode-guard" ''
+    journalctl=${pkgs.systemd}/bin/journalctl
     mode="$(${pkgs.coreutils}/bin/stat -c '%a' /tmp)"
     if [ "$mode" != "1777" ]; then
-      ${pkgs.util-linux}/bin/logger -t tmp-mode-guard \
+      # Deliberate-test opt-out: distinct tag so a manual breakage test does not
+      # pollute the real-drift log (`journalctl -t tmp-mode-guard`).
+      if [ -e /run/tmp-mode-guard.test ] || [ "''${TMP_MODE_GUARD_TEST:-}" = "1" ]; then
+        tag=tmp-mode-guard-test
+      else
+        tag=tmp-mode-guard
+      fi
+
+      # --- Provenance, captured BEFORE the restore ---------------------------
+      # The PATH record of a /tmp attribute change names the object but does NOT
+      # carry the "tmpmode" key (measured 2026-12-04), so match by object name.
+      # Keep the last audit records of the window; PATH and SYSCALL records of
+      # one event are separate journal entries sharing the audit serial in
+      # msg=audit(<sec>.<msec>:<serial>), so pair them by serial to attach
+      # comm/exe/pid/ppid/auid (SYSCALL) to name="/tmp" (PATH). The SYSCALL
+      # `mode=` field is the mode the writer requested, with the file-type bits
+      # (e.g. 0100700 for a directory); `$mode` above is the observed mode.
+      dump="$("$journalctl" --since '-5min' --no-pager -o cat -g 'msg=audit\(' 2>/dev/null | tail -n 200)"
+      serials="$(printf '%s\n' "$dump" | grep 'name="/tmp"' | grep -o 'msg=audit([0-9.]*:[0-9]*' | grep -o '[0-9]*$' | tail -n 3)"
+      if [ -n "$serials" ]; then
+        for serial in $serials; do
+          syscall="$(printf '%s\n' "$dump" | grep "msg=audit([0-9.]*:$serial)" | grep 'comm=' | tail -n 1)"
+          [ -n "$syscall" ] || continue
+          field() { printf '%s\n' "$syscall" | grep -oE " $1" | head -n 1; }
+          ${pkgs.util-linux}/bin/logger -t "$tag" \
+            "drift: /tmp mode=$mode (expected 1777); audit[$serial] culprit: $(field 'comm="[^"]*"') $(field 'exe="[^"]*"') $(field 'pid=[0-9]*') $(field 'ppid=[0-9]*') $(field 'auid=[0-9]*') $(field 'mode=0[0-7]*')"
+        done
+      else
+        ${pkgs.util-linux}/bin/logger -t "$tag" \
+          "drift: /tmp mode=$mode (expected 1777); no name=\"/tmp\" audit record in the last 5min"
+      fi
+
+      ${pkgs.util-linux}/bin/logger -t "$tag" \
         "WARNING: /tmp mode is $mode (expected 1777); restoring 1777"
       ${restore}/bin/tmpmode-restore
     fi
