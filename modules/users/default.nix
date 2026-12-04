@@ -42,8 +42,12 @@ in
     # Para apps GTK/Qt/Electron que leen su propio cursor.
     GTK_CURSOR_THEME = "Win11OSX";
     GTK_CURSOR_SIZE = "32";
-    # Modo oscuro para apps Electron/Chromium (Equibop, VS Code) que leen
-    # GTK_THEME en vez de dconf.
-    GTK_THEME = "Adwaita-dark";
+    # Modo oscuro para apps GTK3/Electron/Chromium (virt-manager, Equibop,
+    # VS Code) que leen GTK_THEME en vez de dconf. El nombre DEBE ser un tema
+    # instalado: adw-gtk3 (instalado en modules/programs/gtk) provee
+    # adw-gtk3-dark. "Adwaita-dark" no estaba instalado y GTK3 caía a Adwaita
+    # claro. El nombre termina en -dark para que Electron/Chromium sigan en
+    # modo oscuro.
+    GTK_THEME = "adw-gtk3-dark";
   };
 }

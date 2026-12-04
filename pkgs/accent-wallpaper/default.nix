@@ -4,7 +4,8 @@
 # y genera una paleta completa armónica que escribe en:
 #   ~/.config/mpvpaper/accent.txt    -> hex del color de acento principal
 #   ~/.config/niri/accent.kdl        -> override de niri (border active-color)
-#   ~/.config/gtk-4.0/gtk.css        -> override de apps GTK (selección)
+#   ~/.config/gtk-4.0/gtk.css        -> override de apps GTK4 (selección)
+#   ~/.config/gtk-3.0/gtk.css        -> variables de acento de adw-gtk3 (apps GTK3 como virt-manager)
 #   ~/.config/loon-shell/colors.css  -> paleta compartida de la barra Quickshell (background, surface, foreground, accent, highlight, warning, critical, color0-15)
 #   ~/.config/loon-shell/accent.css  -> acento compartido (accent y on_accent)
 #   ~/.config/swaync/accent.css      -> acento de notificaciones (SwayNC)
@@ -153,17 +154,22 @@ def main():
     accent_txt_path = os.path.join(home, '.config/mpvpaper/accent.txt')
     niri_kdl_path = os.path.join(home, '.config/niri/accent.kdl')
     gtk_css_path = os.path.join(home, '.config/gtk-4.0/gtk.css')
+    gtk3_css_path = os.path.join(home, '.config/gtk-3.0/gtk.css')
     shell_colors_path = os.path.join(home, '.config/loon-shell/colors.css')
     shell_accent_path = os.path.join(home, '.config/loon-shell/accent.css')
     swaync_accent_path = os.path.join(home, '.config/swaync/accent.css')
     hypr_colors_path = os.path.join(home, '.config/hypr/colors.conf')
     
-    for p in [accent_txt_path, niri_kdl_path, gtk_css_path, shell_colors_path, shell_accent_path, swaync_accent_path, hypr_colors_path]:
+    for p in [accent_txt_path, niri_kdl_path, gtk_css_path, gtk3_css_path, shell_colors_path, shell_accent_path, swaync_accent_path, hypr_colors_path]:
         os.makedirs(os.path.dirname(p), exist_ok=True)
         
     atomic_write(accent_txt_path, accent_hex + '\n')
     atomic_write(niri_kdl_path, f'layout {{\n    border {{\n        active-color "{accent_hex}"\n    }}\n}}\n')
     atomic_write(gtk_css_path, f'@define-color accent {accent_hex};\n\n.nautilus-window .view:selected,\n.nautilus-window .view:selected:focus,\n.nautilus-window .sidebar .view:selected {{\n    background-color: @accent;\n    color: #ffffff;\n}}\n')
+    # GTK3 (adw-gtk3): el tema define estas variables y un gtk.css de usuario
+    # las sobreescribe, así el acento del wallpaper llega a virt-manager y
+    # demás apps GTK3.
+    atomic_write(gtk3_css_path, f'@define-color accent_bg_color {accent_hex};\n@define-color accent_fg_color {on_accent_hex};\n@define-color accent_color {accent_hex};\n')
         
     shell_colors_content = f"""/* Paleta dinámica generada desde el wallpaper */
 @define-color background {bg_hex};
@@ -259,6 +265,12 @@ pkgs.writeShellScriptBin "accent-wallpaper" ''
     atomic_copy "$cache/accent.txt" "$HOME/.config/mpvpaper/accent.txt"
     atomic_copy "$cache/niri-accent.kdl" "$HOME/.config/niri/accent.kdl"
     atomic_copy "$cache/gtk.css" "$HOME/.config/gtk-4.0/gtk.css"
+    # Las cachés viejas (palette-v3 y anteriores) no tienen gtk3.css: se copian
+    # solo si existen para no fallar al restaurarlas; la próxima corrida
+    # (caché v4) las regenera completas.
+    if [ -f "$cache/gtk3.css" ]; then
+      atomic_copy "$cache/gtk3.css" "$HOME/.config/gtk-3.0/gtk.css"
+    fi
     atomic_copy "$cache/loon-shell-accent.css" "$HOME/.config/loon-shell/accent.css"
     atomic_copy "$cache/swaync-accent.css" "$HOME/.config/swaync/accent.css"
     atomic_copy "$cache/hypr-colors.conf" "$HOME/.config/hypr/colors.conf"
@@ -275,6 +287,11 @@ pkgs.writeShellScriptBin "accent-wallpaper" ''
     ${pkgs.coreutils}/bin/cp "$HOME/.config/mpvpaper/accent.txt" "$temporary/accent.txt"
     ${pkgs.coreutils}/bin/cp "$HOME/.config/niri/accent.kdl" "$temporary/niri-accent.kdl"
     ${pkgs.coreutils}/bin/cp "$HOME/.config/gtk-4.0/gtk.css" "$temporary/gtk.css"
+    # Puede no existir todavía (tmpfiles recién creados): la caché queda
+    # incompleta sin gtk3.css y apply_cached_palette la copia solo si está.
+    if [ -f "$HOME/.config/gtk-3.0/gtk.css" ]; then
+      ${pkgs.coreutils}/bin/cp "$HOME/.config/gtk-3.0/gtk.css" "$temporary/gtk3.css"
+    fi
     ${pkgs.coreutils}/bin/cp "$HOME/.config/loon-shell/colors.css" "$temporary/loon-shell-colors.css"
     ${pkgs.coreutils}/bin/cp "$HOME/.config/loon-shell/accent.css" "$temporary/loon-shell-accent.css"
     ${pkgs.coreutils}/bin/cp "$HOME/.config/swaync/accent.css" "$temporary/swaync-accent.css"
@@ -346,8 +363,10 @@ pkgs.writeShellScriptBin "accent-wallpaper" ''
   exec 9>"$RUNTIME_DIR/change.lock"
   ${pkgs.util-linux}/bin/flock 9
   CACHE_KEY="$({
-    # v3: los archivos de la caché pasaron a llamarse loon-shell-*.css.
-    ${pkgs.coreutils}/bin/printf '%s\n' 'palette-v3'
+    # v4: la caché incluye gtk3.css (acento para apps GTK3). Las cachés v3
+    # quedan como válidas pero sin ese archivo; apply_cached_palette lo copia
+    # solo si existe, así restaurarlas no falla.
+    ${pkgs.coreutils}/bin/printf '%s\n' 'palette-v4'
     # %y incluye nanosegundos, evitando reutilizar una paleta obsoleta si un
     # archivo se reemplaza muy rápido por otro del mismo tamaño.
     ${pkgs.coreutils}/bin/stat --printf='%n\n%s\n%y\n' "$TARGET"
