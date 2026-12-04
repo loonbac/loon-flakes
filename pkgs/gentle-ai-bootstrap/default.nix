@@ -97,7 +97,12 @@ let
     # lo que mantiene las tools de MCP fuera del contexto: las llama desde un
     # script en vez de declararlas al modelo.
     extensions = [ ];
-    hideThinkingBlock = false;
+    # Declared on purpose, unlike the display preferences the comment below
+    # keeps out of the manifest: the owner explicitly asked Nix to own this
+    # value because the opposite default re-injected `false` on every
+    # activation and reverted their choice. Tradeoff: `/gentle:customize` no
+    # longer changes it; flipping it requires editing this file.
+    hideThinkingBlock = true;
     markdown.mermaid = "streaming";
     quietStartup = true;
     showHardwareCursor = true;
