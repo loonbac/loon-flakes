@@ -29,10 +29,19 @@
   # /run/libvirt/nix-ovmf. QEMU ya distribuye los descriptores en
   # `share/qemu/firmware`, incluido `50-edk2-x86_64-secure.json`
   # (`edk2-x86_64-secure-code.fd` + `edk2-i386-vars.fd`, features `secure-boot` y
-  # `requires-smm`), así que virt-manager puede elegir la variante "secure boot".
+  # `requires-smm`), así que Boxes puede usar la variante "secure boot".
 
-  # Habilitar virt-manager
-  programs.virt-manager.enable = true;
+  # Interfaz gráfica: GNOME Boxes (sustituye a virt-manager, demasiado técnico).
+  # Boxes habla libvirt, pero por defecto usa qemu:///session: corre como el usuario,
+  # sin root ni el daemon del sistema, con red de usuario, y descarga él solo las
+  # imágenes de sistema operativo que ofrece su catálogo. libvirtd (daemon del
+  # sistema, más abajo) se mantiene para qemu:///system y `virsh -c qemu:///system`.
+  environment.systemPackages = with pkgs; [
+    gnome-boxes
+  ];
+
+  # Redirección USB de SPICE: permite que Boxes pase dispositivos USB a la invitada.
+  virtualisation.spiceUSBRedirection.enable = true;
 
   # Añadir el usuario a los grupos necesarios
   # El grupo que crea NixOS para libvirt es "libvirtd" (no "libvirt").
