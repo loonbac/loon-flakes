@@ -508,6 +508,8 @@ y `cert` (solo claves), leído de `modules/services/openssh/ssh-auth-mode`.
 
 ### Máquinas virtuales en nixos-pc
 
+- **Firewall**: VMs solo pueden usar DHCP/DNS (puertos 53 TCP/UDP y 67 UDP) desde el host; el resto de servicios del host (SSH, puertos de desarrollo 5173/8080, puertos publicados por Docker) siguen cerrados a las VMs. El firewall usa iptables (nftables está desactivado).
+
 - **Archivo**: `hosts/nixos-pc/virtualisation.nix`.
 - **Razón**: el kernel de nixos-pc arranca con `module.sig_enforce=1` y `lockdown=integrity` (`hosts/nixos-pc/eac.nix`), así que solo acepta módulos firmados por la CA de CachyOS EAC. VirtualBox (`vboxdrv`) y VMware (`vmmon`/`vmnet`) necesitan módulos fuera del árbol sin esa firma, por eso son incompatibles; KVM (`kvm`/`kvm_amd`) viene en el kernel y ya llega firmado. No se declara ningún `boot.extraModulePackages`. Los juegos con EAC tampoco corren dentro de la VM: el invitado no expone el entorno firmado que EAC espera.
 - **Verificación**: `virsh -c qemu:///system list --all`, `/dev/kvm`, `lsmod | grep kvm`.
