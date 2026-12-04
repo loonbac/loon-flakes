@@ -125,11 +125,11 @@ in
 
   # Módulos out-of-tree sin firma de CachyOS no pueden cargarse bajo
   # `module.sig_enforce=1` y `lockdown=integrity`: se apagan en vez de dejar
-  # unidades que fallan en silencio. VirtualBox (vboxdrv) y xpadneo quedan
-  # fuera; el mando Xbox vuelve al driver `xpad` del kernel. Recuperar xpadneo
-  # exige firmarlo con una clave propia inscrita en db (trabajo aparte).
+  # unidades que fallan en silencio. VirtualBox (vboxdrv) queda fuera. xpadneo
+  # no se declara siquiera: el paquete del kernel no trae árbol de compilación,
+  # así que `hardware.xpadneo` ni evalúa; el mando Xbox por Bluetooth se
+  # resuelve con `services.xboxBtRemap` (ver pkgs/xbox-bt-remap).
   virtualisation.virtualbox.host.enable = lib.mkForce false;
-  hardware.xpadneo.enable = lib.mkForce false;
 
   # GTX 1070 (Pascal): driver propietario, con los módulos ya firmados.
   nixpkgs.config.nvidia.acceptLicense = true;

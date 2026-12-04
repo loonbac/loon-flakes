@@ -22,5 +22,7 @@
     ./pi-ssh-clipboard
     ./veadotube-mini
     ./pear-desktop
+    ./xbox-bt-remap
+    ./lichii-pad-profile
   ];
 }

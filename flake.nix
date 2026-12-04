@@ -218,6 +218,13 @@
         screen-brightness = pkgs.callPackage ./pkgs/screen-brightness { };
         # Emulador de Switch 2: launcher mutable (el AppImage vive en el home)
         eglantine = pkgs.callPackage ./pkgs/eglantine { };
+        # Esquema de botones de xpad para el mando Xbox por Bluetooth
+        # (045E:02FD), que `hid-generic` numera mal. Ver modules/programs/xbox-bt-remap.
+        xbox-bt-remap = pkgs.callPackage ./pkgs/xbox-bt-remap { };
+        # Perfil del mando de Lichii/Eden: el emulador reescribe sus bindings al
+        # cerrar, así que un servicio de usuario reaplica el perfil cuando el
+        # archivo cambia. Ver modules/programs/lichii-pad-profile.
+        lichii-pad-profile = pkgs.callPackage ./pkgs/lichii-pad-profile { };
         # Editor de vídeo no lineal en Rust: mismo esquema de launcher mutable.
         filmcraft = pkgs.callPackage ./pkgs/filmcraft { };
         # Fork de Eglantine (Switch y Switch 2), mismo esquema de launcher.

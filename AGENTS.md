@@ -547,9 +547,13 @@ y `cert` (solo claves), leído de `modules/services/openssh/ssh-auth-mode`.
   false` y `gsp.enable = false` (Pascal no usa GSP; si no, falla la aserción
   «does not provide a GSP firmware»).
 - **Módulos out-of-tree**: bajo `module.sig_enforce=1` nada sin firma carga.
-  `virtualisation.virtualbox.host` y `hardware.xpadneo` se apagan en `eac.nix`
-  (el mando Xbox pasa al driver `xpad` del kernel). Recuperar xpadneo exige
-  firmarlo con una clave propia inscrita en `db`.
+  `virtualisation.virtualbox.host` y `hardware.xpadneo` se apagan en `eac.nix`.
+  xpadneo no es recuperable aquí ni firmándolo: el paquete del kernel firmado no
+  trae árbol de compilación (`lib/modules/<ver>/` sin `build` ni `source`) y no
+  se publican headers para la variante `-eac`, así que no hay `.ko` que firmar;
+  y firmar exigiría inscribir una clave propia en `db`, que es justo lo que EAC
+  mide en PCR7. El mando Xbox por Bluetooth resuelve sus botones con
+  `services.xboxBtRemap` (ver `pkgs/xbox-bt-remap`), no con un driver.
 - **Activar Secure Boot (requiere estar frente a la máquina)**:
   1. Entrar al firmware y ponerlo en **Setup Mode** (borrar/restablecer claves).
   2. `sudo sbctl create-keys` y `sudo sbctl enroll-keys --microsoft`.
@@ -1001,9 +1005,36 @@ y `cert` (solo claves), leído de `modules/services/openssh/ssh-auth-mode`.
 - **El kernel CachyOS EAC no trae `kernel.dev`**: es un binario precompilado sin
   árbol de build, así que cualquier módulo out-of-tree (`xpadneo`, `vboxdrv`)
   falla la evaluación con `attribute 'dev' missing`. No se resuelve añadiendo
-  headers a medias: bajo `module.sig_enforce=1` esos módulos tampoco cargarían.
-  La salida correcta es apagarlos en `hosts/saitina/eac.nix` (o firmarlos con
-  una clave propia inscrita en `db`).
+  headers a medias (la variante `-eac` no los publica) y bajo
+  `module.sig_enforce=1` tampoco cargaría sin firmar; firmar exigiría inscribir
+  una clave en `db`, que es lo que EAC mide en PCR7. La salida correcta es
+  apagarlos en `hosts/saitina/eac.nix`; para el mando Xbox el sustituto es
+  `services.xboxBtRemap`, que reexpone el nodo de `hid-generic` con los códigos
+  de xpad. Verificación: `nix run .#xbox-bt-remap -- --self-test`.
+- **El mando Xbox por Bluetooth depende del driver enlazado**: `hid-generic`
+  numera los botones en el orden del descriptor (`X` = `BTN_C` 0x132, `Y` =
+  `BTN_NORTH` 0x133, `LB` = `BTN_WEST` 0x134, `RB` = `BTN_Z` 0x135, `View` =
+  `BTN_TL`, `Menu` = `BTN_TR`, clics de stick en `BTN_TL2`/`BTN_TR2`), mientras
+  SDL resuelve el gamepad **por nombre** (`BTN_X`/`BTN_Y`/`BTN_TL`). Si se
+  permite que otro driver (o `hid_microsoft`) enlace el mando, la tabla de
+  `pkgs/xbox-bt-remap` deja de ser válida: mantén el bloqueo de `hid_microsoft`
+  o vuelve a medir los códigos. El nodo virtual se llama
+  «Xbox Wireless Controller (xpad)» y el físico queda sin `ID_INPUT_JOYSTICK`
+  para que SDL y Steam no lo listen como un mando que no emite nada.
+- **El mando Xbox por Bluetooth: el layout lo dicta la tabla de los consumidores**.
+  `hid-generic` publica los botones en el orden del descriptor (`A=0x130 B=0x131 X=0x132
+  Y=0x133 L=0x134 R=0x135 View=0x136 Menu=0x137 LS=0x138 RS=0x139`) y las palancas
+  como `ABS_X/ABS_Y` (izquierda) y `ABS_GAS/ABS_BRAKE` (derecha), con `ABS_Z`/`ABS_RZ`
+  para los gatillos. Lichii/Eden (y Steam y Proton) traen una entrada de la base de SDL
+  para `045E:02FD` que espera otra cosa, y resuelven por **índice** y por **nombre de eje**:
+  `0=B 1=A 3=Y 4=X 6=LB 7=RB 11=Menu 13=LS 14=RS 15=View`, stick derecho en `ABS_RX/ABS_RY`.
+  `pkgs/xbox-bt-remap` reasigna códigos para colocar cada botón físico en ese índice y
+  publica los índices reservados (2, 5, 8, 9, 10, 12) como capacidades inactivas. No
+  cambiar ese layout sin volver a medir: `nix build .#xbox-bt-remap.tests.focused` fija el
+  orden y `xbox-bt-remap --self-test` lo comprueba contra un mando falso por `uinput`.
+  Lichii guarda sus bindings en `~/.config/lichii/qt-config.ini` con formato
+  `engine:sdl,port:0,pad:0,button:N`; **las entradas con solo `guid:` se ignoran** y el
+  emulador las regenera al arrancar, así que una edición a mano en ese formato se pierde.
 - **Los módulos NVIDIA firmados de CachyOS solo existen por rama**:
   `linux-cachyos-eac-nvidia-open` (Turing+) y `linux-cachyos-eac-nvidia-580xx`
   (Pascal y anteriores). No hay variante genérica; si cambia la GPU hay que
