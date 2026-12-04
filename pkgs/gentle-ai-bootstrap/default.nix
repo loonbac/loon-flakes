@@ -77,7 +77,11 @@ let
     # Pi lo reporta como installFailure y sigue arrancando: la activación no
     # falla y el paquete se reintenta en el siguiente arranque.
     "git:github.com/loonbac/pi-mistral-vibe-provider"
-    "git:github.com/loonbac/pi-night-shift"
+    # Loaded from the local working checkout (not the git clone in the store)
+    # so edits in ~/Proyectos/pi-loon/pi-night-shift reach Pi without a push.
+    # The name in piPackageNames is unchanged, so the merge filters the old
+    # `git:` spec out of settings.packages by package name.
+    "@HOME@/Proyectos/pi-loon/pi-night-shift"
     "@HOME@/.local/share/loon-pi-packages/pi-jev-context-guard"
     "@HOME@/.local/share/loon-pi-packages/pi-ghost-tools"
   ];
