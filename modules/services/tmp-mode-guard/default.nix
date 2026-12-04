@@ -41,9 +41,11 @@ in
   security.auditd.enable = true;
 
   security.audit.rules = [
-    # Watch /tmp itself for attribute (chmod/chown) and write changes.
-    # The attribute part ("a") is what fires on `chmod /tmp ...`.
-    "-w /tmp -p wa -k tmpmode"
+    # Watch /tmp itself for attribute changes only ("a" = chmod/chown).
+    # Measured with "wa": 9122 records in 25s, dominated by openat/rename/
+    # unlinkat from ordinary use of files inside /tmp. "a" alone isolates
+    # chmod/chown, the only class that can explain a 1777 -> 0700 drift.
+    "-w /tmp -p a -k tmpmode"
   ];
 
   # --- 2. Guard (mitigation only; restores the mode, does not find cause) ---
