@@ -848,6 +848,7 @@ y `cert` (solo claves), leído de `modules/services/openssh/ssh-auth-mode`.
   dueño, y es la primera parada cuando el fondo se queda parado. Prueba:
   `nix build .#mpvpaper-wallpaper.tests.focused` (incluye un servidor IPC falso
   que comprueba qué comandos se envían y cuáles no).
+- **`GTK_THEME` debe nombrar un tema instalado**: `Adwaita-dark` no estaba instalado y las apps GTK3 (virt-manager) caían a Adwaita claro aunque el sistema estuviera en oscuro. Ahora se instala `adw-gtk3` (`modules/programs/gtk`) y `GTK_THEME = "adw-gtk3-dark"`; además `accent-wallpaper` escribe el acento del wallpaper en `~/.config/gtk-3.0/gtk.css` (variables `accent_bg_color`/`accent_fg_color`/`accent_color` que el tema adw-gtk3 define y un gtk.css de usuario sobreescribe), con tmpfiles `d`+`f` en `modules/programs/gtk/default.nix` que crean el dir y el archivo del usuario.
 - **Ventanas transparentes y `opaque-window`**: `pkgs/niri-wallpaper-visibility`
   pausa el fondo cuando la ventana activa de un workspace visible es opaca. La
   lista `TRANSPARENT_APP_IDS` del watcher debe coincidir con lo que de verdad
