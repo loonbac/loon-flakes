@@ -58,25 +58,11 @@ let
     "npm:pi-btw"
     "npm:pi-commandcode-provider"
     "npm:pi-secrets"
-    # El provider de Mistral Vibe que habla POST /v1/conversations (bolsa Vibe
-    # & Studio) en vez de /v1/chat/completions (bolsa API, agotada). Se declara
-    # como spec `git:` **sin ref**, igual que el resto de paquetes de Pi sin
-    # canal npm: no es un pin, sigue la rama por defecto del repositorio, y
-    # `pi update` es la única vía que lo avanza.
-    #
-    # No se empaqueta en pkgs/ como pi-jev-context-guard: ese patrón existe
-    # para código que vive en este repo. Este paquete vive en su propio
-    # repositorio privado, y un `fetchFromGitHub` exigiría fijar un hash por
-    # revisión, que es exactamente el pin manual que la política de versiones
-    # prohíbe. El clon usa el credential helper de gh ya configurado en
-    # ~/.gitconfig (rama main).
-    #
-    # La instalación es perezosa: el bootstrap solo escribe el spec en
-    # settings.packages y Pi lo clona en el primer arranque que lo necesite
-    # (`resolvePackageSources` → `installGit`). Si en ese momento no hay red,
-    # Pi lo reporta como installFailure y sigue arrancando: la activación no
-    # falla y el paquete se reintenta en el siguiente arranque.
-    "git:github.com/loonbac/pi-mistral-vibe-provider"
+    # Loaded from the local working checkout (not a git clone in the store)
+    # so edits in ~/Proyectos/pi-loon/mistral-pi reach Pi without a push.
+    # The name in piPackageNames is unchanged, so the merge filters the old
+    # `git:` spec out of settings.packages by package name.
+    "@HOME@/Proyectos/pi-loon/mistral-pi"
     # Loaded from the local working checkout (not the git clone in the store)
     # so edits in ~/Proyectos/pi-loon/pi-night-shift reach Pi without a push.
     # The name in piPackageNames is unchanged, so the merge filters the old

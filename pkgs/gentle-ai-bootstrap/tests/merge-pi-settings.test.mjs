@@ -112,3 +112,111 @@ describe('merge-pi-settings: pi-night-shift loaded from the local checkout', () 
     assert.ok(packages.includes('npm:pi-goal'), 'unmanaged package npm:pi-goal was removed');
   });
 });
+
+describe('merge-pi-settings: pi-mistral-vibe-provider loaded from the local checkout', () => {
+  const OLD_GIT_SPEC = 'git:github.com/loonbac/pi-mistral-vibe-provider';
+  const LOCAL_CHECKOUT = path.join('Proyectos', 'pi-loon', 'mistral-pi');
+
+  let tmpDir;
+  let homeDir;
+  let settingsPath;
+  let coreSourcesStatePath;
+  let manifestPath;
+  let mergeScriptPath;
+  let manifest;
+
+  before(() => {
+    const out = resolveBootstrapOut();
+    manifestPath = storeReference(out, '-gentle-ai-manifest.json');
+    mergeScriptPath = storeReference(out, '-merge-pi-settings.mjs');
+    manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+  });
+
+  beforeEach(() => {
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'merge-pi-settings-test-'));
+    homeDir = path.join(tmpDir, 'home');
+    // The merge keeps an absolute local spec only when the path exists
+    // (fs.existsSync gate in desiredPackages): a missing local checkout makes
+    // the entry silently disappear from settings.packages instead of failing
+    // the merge, which is why live verification with `pi list` is mandatory
+    // after activation.
+    fs.mkdirSync(path.join(homeDir, LOCAL_CHECKOUT), { recursive: true });
+    settingsPath = path.join(tmpDir, 'agent', 'settings.json');
+    fs.mkdirSync(path.dirname(settingsPath), { recursive: true });
+    // State as a previous activation left it: the OLD git spec is still in
+    // settings.packages, next to an unmanaged package that must survive.
+    fs.writeFileSync(
+      settingsPath,
+      `${JSON.stringify(
+        {
+          packages: [
+            'npm:pi-unmanaged',
+            OLD_GIT_SPEC,
+          ],
+        },
+        null,
+        2,
+      )}\n`,
+    );
+    coreSourcesStatePath = path.join(tmpDir, 'gentle-core-sources.json');
+    fs.writeFileSync(coreSourcesStatePath, '{}\n');
+  });
+
+  afterEach(() => {
+    if (tmpDir && fs.existsSync(tmpDir)) {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  function runMerge() {
+    const result = spawnSync(
+      process.execPath,
+      [mergeScriptPath, settingsPath, manifestPath, coreSourcesStatePath],
+      { env: { ...process.env, HOME: homeDir }, encoding: 'utf8' },
+    );
+    assert.equal(result.status, 0, `merge-pi-settings exited ${result.status}: ${result.stderr}`);
+    return JSON.parse(fs.readFileSync(settingsPath, 'utf8'));
+  }
+
+  it('manages pi-mistral-vibe-provider by name in the real manifest', () => {
+    // Guards against an accident of a fake manifest: the name that drops the
+    // old git spec comes from the real manifest's managedPiPackageNames.
+    assert.ok(
+      Array.isArray(manifest.managedPiPackageNames)
+        && manifest.managedPiPackageNames.includes('pi-mistral-vibe-provider'),
+      `real manifest does not manage pi-mistral-vibe-provider: ${JSON.stringify(manifest.managedPiPackageNames)}`,
+    );
+  });
+
+  it('leaves exactly one mistral entry and it is the local @HOME@ path', () => {
+    const settings = runMerge();
+    const packages = Array.isArray(settings.packages) ? settings.packages : [];
+    const mistral = packages.filter((spec) => String(spec).includes('mistral'));
+    // settings.packages holds specs and paths, never resolved package names,
+    // so the local path enters through desiredPackages and is never compared
+    // by package name: the checkout dir being called mistral-pi while the
+    // package is pi-mistral-vibe-provider does not matter.
+    assert.deepEqual(
+      mistral,
+      [path.join(homeDir, LOCAL_CHECKOUT)],
+      `expected exactly the local mistral path, got ${JSON.stringify(mistral)}`,
+    );
+  });
+
+  it('drops the old git: spec from settings.packages', () => {
+    const settings = runMerge();
+    const packages = Array.isArray(settings.packages) ? settings.packages : [];
+    // packageName("git:github.com/loonbac/pi-mistral-vibe-provider") is
+    // pi-mistral-vibe-provider, which is managed, so the merge filters it.
+    assert.ok(
+      !packages.includes(OLD_GIT_SPEC),
+      `old git spec survived the merge: ${JSON.stringify(packages)}`,
+    );
+  });
+
+  it('preserves packages the manifest does not manage', () => {
+    const settings = runMerge();
+    const packages = Array.isArray(settings.packages) ? settings.packages : [];
+    assert.ok(packages.includes('npm:pi-unmanaged'), 'unmanaged package npm:pi-unmanaged was removed');
+  });
+});
