@@ -39,5 +39,7 @@
   users.users.${config.loon.username}.extraGroups = [ "libvirtd" ];
 
   # Configuración del firewall para permitir la red NAT de libvirt
-  networking.firewall.trustedInterfaces = [ "virbr0" ];
+  # VMs get DHCP/DNS from libvirt's dnsmasq; outbound NAT goes through FORWARD, not INPUT, so internet in guests keeps working; host services stay closed to guests.
+  networking.firewall.interfaces.virbr0.allowedUDPPorts = [ 53 67 ];
+  networking.firewall.interfaces.virbr0.allowedTCPPorts = [ 53 ];
 }
