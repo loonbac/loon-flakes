@@ -39,6 +39,10 @@
     };
     # Antigravity CLI (`agy`) — no está en nixpkgs; flake que empaqueta
     # la app y el CLI de Google Antigravity, actualizado 3x/semana por su CI.
+    # NOTE: the lock is pinned ahead of upstream master to commit
+    # c13178b65c7d91e45e8b294158a5a7f7e9c45f41 (unmerged PR jacopone/antigravity-nix#171),
+    # which ships CLI 1.5.23 — Pi's antigravity-acp provider requires >= 1.5.23.
+    # Revert with `nix flake update antigravity-nix` once PR #171 merges upstream.
     antigravity-nix = {
       url = "github:jacopone/antigravity-nix";
       inputs.nixpkgs.follows = "nixpkgs";
