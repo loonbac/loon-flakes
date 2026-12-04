@@ -146,7 +146,7 @@ nixos-generate-config --show-hardware-config > hosts/mi-pc/hardware-configuratio
 #    áreas personales enciendes (todo apagado por defecto)
 # 3. En flake.nix, nixosConfigurations: añade "mi-pc" = mkHost "mi-pc" [ ];
 # 4. Si enciendes providers de Pi, crea TUS claves (solo-legibles-por-ti) en tu home:
-#    ~/.config/inception/api-key, ~/.config/mistral-vibe/api-key, ...
+#    ~/.config/inception/api-key, ...
 # 5. Instala: sudo nixos-rebuild switch --flake .#mi-pc
 ```
 

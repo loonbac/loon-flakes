@@ -58,11 +58,6 @@ let
     "npm:pi-btw"
     "npm:pi-commandcode-provider"
     "npm:pi-secrets"
-    # Loaded from the local working checkout (not a git clone in the store)
-    # so edits in ~/Proyectos/pi-loon/mistral-pi reach Pi without a push.
-    # The name in piPackageNames is unchanged, so the merge filters the old
-    # `git:` spec out of settings.packages by package name.
-    "@HOME@/Proyectos/pi-loon/mistral-pi"
     # Loaded from the local working checkout (not the git clone in the store)
     # so edits in ~/Proyectos/pi-loon/pi-night-shift reach Pi without a push.
     # The name in piPackageNames is unchanged, so the merge filters the old
@@ -82,7 +77,6 @@ let
     "pi-btw"
     "pi-commandcode-provider"
     "pi-secrets"
-    "pi-mistral-vibe-provider"
     "pi-night-shift"
     "pi-jev-context-guard"
     "pi-ghost-tools"
@@ -130,7 +124,7 @@ let
   # Ningún valor secreto va aquí: el repo es público. `apiKey` se resuelve con
   # `!command` contra un archivo 0600 del home, así que la credencial vive solo
   # en ~/.config/inception/api-key y nunca entra al repo ni al store.
-  # Providers con las credenciales de loonbac (inception, mistral-vibe).
+  # Providers con las credenciales de loonbac (inception).
   piModelProviders = lib.optionalAttrs personalPiProviders {
     inception = {
       name = "Inception Labs";
@@ -169,41 +163,6 @@ let
         }
       ];
     };
-
-    # Mistral factura por tipo de credencial, no por endpoint: la «Clave API de
-    # Vibe» consume la asignación Vibe Code, mientras una clave de Studio consume
-    # la de API. Ambas van contra el mismo https://api.mistral.ai, y la de Vibe
-    # no necesita cabeceras de tenant.
-    #
-    # Las cabeceras de tenant (`x-external-organization-id` / `-workspace-id`)
-    # solo hacían falta con el `id_token` OIDC retirado: la «Clave API de Vibe»
-    # funciona sin ellas (verificado con llamadas reales).
-    #
-    # `baseUrl` va sin `/v1`: el adaptador `mistral-conversations` añade
-    # `v1/chat/completions` por su cuenta, igual que el provider `mistral`
-    # nativo de Pi.
-    #
-    # Razonamiento: el adaptador emite `prompt_mode = "reasoning"` solo si el
-    # modelo no declara `thinkingLevelMap`, y ese parámetro es el de la vía
-    # Magistral antigua: estos modelos lo rechazan con 400 código 3051. Con el
-    # mapa declarado el adaptador usa `reasoning_effort`, que sí aceptan y que
-    # es lo que devuelve bloques `thinking` y cobra `reasoning_tokens`.
-    #
-    # Large 4 admite `low`, `medium` y `high` (gradación real); `none`,
-    # `minimal` y `xhigh` dan 400, y el presupuesto de tokens al estilo
-    # Anthropic se rechaza (`thinking` → 422 extra_forbidden). Como el modelo
-    # razona por defecto incluso sin el parámetro, `off` cae a `low`.
-    mistral-vibe = {
-      name = "Mistral (Vibe Code)";
-      baseUrl = "https://api.mistral.ai";
-      api = "mistral-conversations";
-      # La «Clave API de Vibe» del panel de Mistral consume la asignación Vibe
-      # Code y basta por sí sola: no necesita cabeceras de tenant ni el flujo
-      # OIDC. Vive fuera del store, en un archivo 0600, y se lee en cada
-      # request, así que rotarla no exige rebuild.
-      apiKey = "!cat ${loonHome}/.config/mistral-vibe/api-key";
-    };
-
   };
 
   # Los providers `cpa-*` que había aquí se retiraron al migrar a providers
@@ -341,6 +300,18 @@ let
     # settings.json; se retiran para que la fusión las borre y no vuelvan.
     "pi-costdump"
     "pi-full"
+    # Plugin de Mistral retirado (2026-11-21) por decisión del dueño: ya no
+    # tiene la suscripción. La fusión solo une listas, así que sin esta entrada
+    # el nombre del paquete sobreviviría en settings.packages en cada
+    # activación y Pi seguiría cargándolo.
+    # La entrada más reciente se guardó como ruta local absoluta
+    # (/home/loonbac/Proyectos/pi-loon/mistral-pi), y la fusión identifica una
+    # ruta por su último segmento (`packageName`), o sea `mistral-pi`, no el
+    # nombre del paquete. Por eso esta entrada necesita su propio retiro:
+    # sin él la ruta sobrevive en settings.packages y Pi sigue cargando el
+    # plugin retirado.
+    "pi-mistral-vibe-provider"
+    "mistral-pi"
   ];
 
   # Entradas de `extensions` que este repo escribió y ya no quiere. La fusión
@@ -369,6 +340,13 @@ let
     # La entrada que declaraba el paquete local retirado: la unión de listas del
     # merge la conservaría para siempre si no se filtra explícitamente.
     "@HOME@/.local/share/loon-pi-packages/pi-cline-free"
+    # La entrada del paquete local retirado `mistral-pi`, tal como la
+    # declaraban las activaciones anteriores. Va con `@HOME@` literal porque eso
+    # es lo que ellas escribieron: el merge no expande el home en `extensions`
+    # (solo `sourceIdentity`/`expandHome` lo hacen para `packages`), y la
+    # comparación del filtro es exacta contra el JSON. El mismo criterio que la
+    # entrada anterior.
+    "@HOME@/Proyectos/pi-loon/mistral-pi"
   ];
 
   manifest = writeText "gentle-ai-manifest.json" (builtins.toJSON {
