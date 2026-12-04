@@ -113,47 +113,83 @@ describe('merge-pi-settings: pi-night-shift loaded from the local checkout', () 
   });
 });
 
-describe('merge-pi-settings: pi-mistral-vibe-provider loaded from the local checkout', () => {
+// The Mistral plugin was retired (odd/tasks/remove-mistral-vibe-plugin.md): the
+// manifest no longer declares it, but the merge only unions lists and never
+// deletes, so what these tests pin is that an activation sweeps out what the
+// previous activations wrote.
+describe('merge-pi-settings: pi-mistral-vibe-provider retired from the manifest', () => {
+  const PACKAGE_NAME = 'pi-mistral-vibe-provider';
   const OLD_GIT_SPEC = 'git:github.com/loonbac/pi-mistral-vibe-provider';
   const LOCAL_CHECKOUT = path.join('Proyectos', 'pi-loon', 'mistral-pi');
+  // The entry previous activations wrote into `extensions`: the path as-is,
+  // with a literal `@HOME@`, never expanded.
+  const LITERAL_EXTENSION = '@HOME@/Proyectos/pi-loon/mistral-pi';
+  const RETIRED_PROVIDER = 'mistral-vibe';
+  // An extension the manifest neither declares nor retires. The hash is made up
+  // on purpose: no extension is declared, so the merge never compares its
+  // filename and the only thing that matters is that it survives.
+  const UNMANAGED_EXTENSION = '/nix/store/00000000000000000000000000000000-unmanaged-tool.ts';
 
   let tmpDir;
   let homeDir;
   let settingsPath;
+  let modelsPath;
   let coreSourcesStatePath;
   let manifestPath;
   let mergeScriptPath;
+  let modelsMergeScriptPath;
   let manifest;
 
   before(() => {
     const out = resolveBootstrapOut();
     manifestPath = storeReference(out, '-gentle-ai-manifest.json');
     mergeScriptPath = storeReference(out, '-merge-pi-settings.mjs');
+    modelsMergeScriptPath = storeReference(out, '-merge-pi-models.mjs');
     manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
   });
 
   beforeEach(() => {
     tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'merge-pi-settings-test-'));
     homeDir = path.join(tmpDir, 'home');
-    // The merge keeps an absolute local spec only when the path exists
-    // (fs.existsSync gate in desiredPackages): a missing local checkout makes
-    // the entry silently disappear from settings.packages instead of failing
-    // the merge, which is why live verification with `pi list` is mandatory
-    // after activation.
-    fs.mkdirSync(path.join(homeDir, LOCAL_CHECKOUT), { recursive: true });
+    fs.mkdirSync(homeDir, { recursive: true });
     settingsPath = path.join(tmpDir, 'agent', 'settings.json');
     fs.mkdirSync(path.dirname(settingsPath), { recursive: true });
-    // State as a previous activation left it: the OLD git spec is still in
-    // settings.packages, next to an unmanaged package that must survive.
+    // The local checkout does not need to exist here: what drops the path is
+    // `managed.has(packageName(spec))` over what settings.packages already
+    // holds, and the `fs.existsSync` gate only filters the local specs the
+    // manifest *wants* (desiredPackages), where mistral-pi no longer is.
+    //
+    // State as a previous activation left it: both historical identities of the
+    // package in settings.packages (the absolute local path the latest
+    // activation wrote and the older `git:` spec), the literal `extensions`
+    // entry, plus one package and one extension the manifest does not manage
+    // and that must survive.
     fs.writeFileSync(
       settingsPath,
       `${JSON.stringify(
         {
           packages: [
             'npm:pi-unmanaged',
+            path.join(homeDir, LOCAL_CHECKOUT),
             OLD_GIT_SPEC,
           ],
+          extensions: [
+            LITERAL_EXTENSION,
+            '-builtin:codemode',
+            UNMANAGED_EXTENSION,
+          ],
         },
+        null,
+        2,
+      )}\n`,
+    );
+    // State the retirement left behind: a previous activation wrote the
+    // provider, and the models merge assigns without a retirement list.
+    modelsPath = path.join(tmpDir, 'agent', 'models.json');
+    fs.writeFileSync(
+      modelsPath,
+      `${JSON.stringify(
+        { providers: { [RETIRED_PROVIDER]: { baseUrl: 'https://example.invalid/v1' } } },
         null,
         2,
       )}\n`,
@@ -178,46 +214,111 @@ describe('merge-pi-settings: pi-mistral-vibe-provider loaded from the local chec
     return JSON.parse(fs.readFileSync(settingsPath, 'utf8'));
   }
 
-  it('manages pi-mistral-vibe-provider by name in the real manifest', () => {
-    // Guards against an accident of a fake manifest: the name that drops the
-    // old git spec comes from the real manifest's managedPiPackageNames.
+  it('drops both historical package identity forms from settings.packages', () => {
+    const settings = runMerge();
+    const packages = Array.isArray(settings.packages) ? settings.packages : [];
+    const localPath = path.join(homeDir, LOCAL_CHECKOUT);
+    // The merge identifies a path by its LAST SEGMENT (`packageName`), so
+    // `mistral-pi`, not by the package name. That is why both names in
+    // retiredPiPackageNames are load-bearing: `pi-mistral-vibe-provider` drops
+    // the `git:` spec and `mistral-pi` drops the local path. With only one of
+    // the two, the other form survives every activation and Pi keeps loading
+    // the retired plugin.
     assert.ok(
-      Array.isArray(manifest.managedPiPackageNames)
-        && manifest.managedPiPackageNames.includes('pi-mistral-vibe-provider'),
-      `real manifest does not manage pi-mistral-vibe-provider: ${JSON.stringify(manifest.managedPiPackageNames)}`,
+      !packages.includes(localPath),
+      `local mistral path survived the merge: ${JSON.stringify(packages)}`,
     );
-  });
-
-  it('leaves exactly one mistral entry and it is the local @HOME@ path', () => {
-    const settings = runMerge();
-    const packages = Array.isArray(settings.packages) ? settings.packages : [];
-    const mistral = packages.filter((spec) => String(spec).includes('mistral'));
-    // settings.packages holds specs and paths, never resolved package names,
-    // so the local path enters through desiredPackages and is never compared
-    // by package name: the checkout dir being called mistral-pi while the
-    // package is pi-mistral-vibe-provider does not matter.
-    assert.deepEqual(
-      mistral,
-      [path.join(homeDir, LOCAL_CHECKOUT)],
-      `expected exactly the local mistral path, got ${JSON.stringify(mistral)}`,
-    );
-  });
-
-  it('drops the old git: spec from settings.packages', () => {
-    const settings = runMerge();
-    const packages = Array.isArray(settings.packages) ? settings.packages : [];
-    // packageName("git:github.com/loonbac/pi-mistral-vibe-provider") is
-    // pi-mistral-vibe-provider, which is managed, so the merge filters it.
     assert.ok(
       !packages.includes(OLD_GIT_SPEC),
       `old git spec survived the merge: ${JSON.stringify(packages)}`,
     );
+    assert.deepEqual(
+      packages.filter((spec) => String(spec).includes('mistral')),
+      [],
+      `mistral entry survived the merge: ${JSON.stringify(packages)}`,
+    );
   });
 
-  it('preserves packages the manifest does not manage', () => {
+  it('drops the literal @HOME@ entry from settings.extensions', () => {
+    const settings = runMerge();
+    const extensions = Array.isArray(settings.extensions) ? settings.extensions : [];
+    // retiredPiExtensions compares exact strings and does not expand the home
+    // for extensions: `expandHome`/`sourceIdentity` only apply to `packages`.
+    // The entry was stored with a literal `@HOME@`, so that is how it is
+    // compared; the expanded variant must not appear through any other path.
+    assert.ok(
+      !extensions.includes(LITERAL_EXTENSION),
+      `literal mistral extension survived the merge: ${JSON.stringify(extensions)}`,
+    );
+    assert.ok(
+      !extensions.includes(path.join(homeDir, LOCAL_CHECKOUT)),
+      `home-expanded mistral extension appeared: ${JSON.stringify(extensions)}`,
+    );
+  });
+
+  it('preserves packages and extensions the manifest does not manage', () => {
     const settings = runMerge();
     const packages = Array.isArray(settings.packages) ? settings.packages : [];
+    const extensions = Array.isArray(settings.extensions) ? settings.extensions : [];
     assert.ok(packages.includes('npm:pi-unmanaged'), 'unmanaged package npm:pi-unmanaged was removed');
+    // `-builtin:codemode` is deliberately NOT retired (see default.nix): it is
+    // the entry the owner used to silence the gentle-pi prompt, and codemode
+    // keeps working because gentle-pi provides it.
+    assert.ok(extensions.includes('-builtin:codemode'), 'unmanaged extension -builtin:codemode was removed');
+    assert.ok(extensions.includes(UNMANAGED_EXTENSION), 'unmanaged extension path was removed');
+  });
+
+  it('declares nothing and retires both package forms in the real manifest', () => {
+    // The real manifest, not a fake one, is what the activation runs: if it
+    // declares the plugin again, or loses either of the two retired names, this
+    // fails before the live JSON is left dirty.
+    assert.ok(
+      !manifest.localPiPackages.some((spec) => String(spec).includes('mistral')),
+      `real manifest still declares a mistral package: ${JSON.stringify(manifest.localPiPackages)}`,
+    );
+    assert.ok(
+      !manifest.piPackageNames.includes(PACKAGE_NAME),
+      `real manifest still names ${PACKAGE_NAME}: ${JSON.stringify(manifest.piPackageNames)}`,
+    );
+    assert.ok(
+      !Object.prototype.hasOwnProperty.call(manifest.piModelProviders, RETIRED_PROVIDER),
+      `real manifest still declares the ${RETIRED_PROVIDER} provider: ${JSON.stringify(manifest.piModelProviders)}`,
+    );
+    assert.ok(
+      Array.isArray(manifest.managedPiPackageNames)
+        && manifest.managedPiPackageNames.includes(PACKAGE_NAME),
+      `real manifest does not retire ${PACKAGE_NAME}: ${JSON.stringify(manifest.managedPiPackageNames)}`,
+    );
+    assert.ok(
+      Array.isArray(manifest.managedPiPackageNames)
+        && manifest.managedPiPackageNames.includes('mistral-pi'),
+      `real manifest does not retire the local mistral-pi path: ${JSON.stringify(manifest.managedPiPackageNames)}`,
+    );
+    assert.ok(
+      Array.isArray(manifest.retiredPiExtensions)
+        && manifest.retiredPiExtensions.includes(LITERAL_EXTENSION),
+      `real manifest does not retire the literal extension: ${JSON.stringify(manifest.retiredPiExtensions)}`,
+    );
+  });
+
+  it('keeps a mistral-vibe provider already present in models.json (known limitation)', () => {
+    const result = spawnSync(
+      process.execPath,
+      [modelsMergeScriptPath, modelsPath, manifestPath],
+      { env: { ...process.env, HOME: homeDir }, encoding: 'utf8' },
+    );
+    assert.equal(result.status, 0, `merge-pi-models exited ${result.status}: ${result.stderr}`);
+    const models = JSON.parse(fs.readFileSync(modelsPath, 'utf8'));
+    // Known limitation recorded by odd/tasks/remove-mistral-vibe-plugin.md:
+    // merge-pi-models.mjs does `Object.assign(models.providers,
+    // manifest.piModelProviders)` and has no retirement list. Retiring the
+    // plugin from the manifest therefore does NOT purge the provider already in
+    // models.json: purging it is the out-of-band step of T3. This pins the
+    // observed behavior; if a provider retirement is ever added, it shows here.
+    assert.ok(
+      Object.prototype.hasOwnProperty.call(models.providers ?? {}, RETIRED_PROVIDER),
+      `expected merge-pi-models to keep the stale provider, got ${JSON.stringify(models.providers)}`,
+    );
   });
 });
 
