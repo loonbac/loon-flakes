@@ -51,4 +51,16 @@
   # VMs get DHCP/DNS from libvirt's dnsmasq; outbound NAT goes through FORWARD, not INPUT, so internet in guests keeps working; host services stay closed to guests.
   networking.firewall.interfaces.virbr0.allowedUDPPorts = [ 53 67 ];
   networking.firewall.interfaces.virbr0.allowedTCPPorts = [ 53 ];
+
+  # `max_core = 0` en la sesión de usuario (qemu:///session, la que usa GNOME Boxes):
+  # la política de coredump (modules/system/coredump.nix) fija el RLIMIT_CORE duro
+  # de la sesión en 0, y libvirt intenta subirlo a unlimited al arrancar la VM, lo
+  # que falla con "cannot limit core file size ... Operation not permitted" y la VM
+  # no arranca. Con max_core = 0 libvirt acepta el límite de la sesión. La regla `f`
+  # solo siembra el archivo si no existe (no pisa uno escrito a mano). Ruta absoluta:
+  # systemd no expande `~` en tmpfiles.
+  systemd.tmpfiles.rules = [
+    "d ${config.loon.home}/.config/libvirt 0755 ${config.loon.username} users -"
+    "f ${config.loon.home}/.config/libvirt/qemu.conf 0644 ${config.loon.username} users - max_core = 0"
+  ];
 }
