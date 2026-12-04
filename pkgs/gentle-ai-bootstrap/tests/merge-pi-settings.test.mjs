@@ -220,3 +220,57 @@ describe('merge-pi-settings: pi-mistral-vibe-provider loaded from the local chec
     assert.ok(packages.includes('npm:pi-unmanaged'), 'unmanaged package npm:pi-unmanaged was removed');
   });
 });
+
+describe('merge-pi-settings: hideThinkingBlock is owned by the manifest', () => {
+  let tmpDir;
+  let homeDir;
+  let settingsPath;
+  let coreSourcesStatePath;
+  let manifestPath;
+  let mergeScriptPath;
+
+  before(() => {
+    const out = resolveBootstrapOut();
+    manifestPath = storeReference(out, '-gentle-ai-manifest.json');
+    mergeScriptPath = storeReference(out, '-merge-pi-settings.mjs');
+  });
+
+  beforeEach(() => {
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'merge-pi-settings-test-'));
+    homeDir = path.join(tmpDir, 'home');
+    fs.mkdirSync(homeDir, { recursive: true });
+    settingsPath = path.join(tmpDir, 'agent', 'settings.json');
+    fs.mkdirSync(path.dirname(settingsPath), { recursive: true });
+    // State as a previous activation left it: the manifest used to declare
+    // hideThinkingBlock = false, so the owner's `true` was reverted on every
+    // activation and this is the value sitting in settings.json.
+    fs.writeFileSync(settingsPath, `${JSON.stringify({ hideThinkingBlock: false }, null, 2)}\n`);
+    coreSourcesStatePath = path.join(tmpDir, 'gentle-core-sources.json');
+    fs.writeFileSync(coreSourcesStatePath, '{}\n');
+  });
+
+  afterEach(() => {
+    if (tmpDir && fs.existsSync(tmpDir)) {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  function runMerge() {
+    const result = spawnSync(
+      process.execPath,
+      [mergeScriptPath, settingsPath, manifestPath, coreSourcesStatePath],
+      { env: { ...process.env, HOME: homeDir }, encoding: 'utf8' },
+    );
+    assert.equal(result.status, 0, `merge-pi-settings exited ${result.status}: ${result.stderr}`);
+    return JSON.parse(fs.readFileSync(settingsPath, 'utf8'));
+  }
+
+  it('re-injects hideThinkingBlock = true over a settings.json that holds false', () => {
+    const settings = runMerge();
+    assert.equal(
+      settings.hideThinkingBlock,
+      true,
+      `expected the merge to leave hideThinkingBlock true, got ${JSON.stringify(settings.hideThinkingBlock)}`,
+    );
+  });
+});
