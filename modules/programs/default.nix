@@ -7,6 +7,7 @@
     ./fish
     ./ghostty
     ./rust
+    ./golang
     ./quickshell
     ./swaync
     ./equibop
