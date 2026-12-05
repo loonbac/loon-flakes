@@ -242,17 +242,33 @@ describe('merge-pi-settings: pi-mistral-vibe-provider retired from the manifest'
   it('drops the literal @HOME@ entry from settings.extensions', () => {
     const settings = runMerge();
     const extensions = Array.isArray(settings.extensions) ? settings.extensions : [];
-    // retiredPiExtensions compares exact strings and does not expand the home
-    // for extensions: `expandHome`/`sourceIdentity` only apply to `packages`.
-    // The entry was stored with a literal `@HOME@`, so that is how it is
-    // compared; the expanded variant must not appear through any other path.
+    // retiredPiExtensions compares exact strings: the entry was stored with a
+    // literal `@HOME@`, so that is the string the filter removes. This is what
+    // pins the retirement; the home-expanded form is a different behavior,
+    // pinned by its own test below.
     assert.ok(
       !extensions.includes(LITERAL_EXTENSION),
       `literal mistral extension survived the merge: ${JSON.stringify(extensions)}`,
     );
+  });
+
+  it('keeps a home-expanded mistral extension entry (known limitation)', () => {
+    // A path written by hand or by `pi` itself, with the home already expanded.
+    // The merge never expands extension entries (`expandHome`/`sourceIdentity`
+    // apply only to `packages`), and `retiredPiExtensions` is an exact-string
+    // filter over the literal `@HOME@` form, so this entry SURVIVES every
+    // activation. Retiring the literal form is therefore defensive, and the
+    // absolute form needs the out-of-band purge recorded in T3 of
+    // odd/tasks/remove-mistral-vibe-plugin.md.
+    const expanded = path.join(homeDir, LOCAL_CHECKOUT);
+    const seeded = JSON.parse(fs.readFileSync(settingsPath, 'utf8'));
+    seeded.extensions = [...(seeded.extensions ?? []), expanded];
+    fs.writeFileSync(settingsPath, `${JSON.stringify(seeded, null, 2)}\n`);
+    const settings = runMerge();
+    const extensions = Array.isArray(settings.extensions) ? settings.extensions : [];
     assert.ok(
-      !extensions.includes(path.join(homeDir, LOCAL_CHECKOUT)),
-      `home-expanded mistral extension appeared: ${JSON.stringify(extensions)}`,
+      extensions.includes(expanded),
+      `home-expanded mistral extension was removed: ${JSON.stringify(extensions)}`,
     );
   });
 
