@@ -19,7 +19,6 @@
 , engramLauncher
 
 , gptFastModeShared
-, piJevContextGuard
 # Home del usuario principal: el módulo NixOS siempre lo pasa
 # explícito; el default conserva la máquina actual standalone.
 , loonHome ? "/home/loonbac"
@@ -63,7 +62,6 @@ let
     # The name in piPackageNames is unchanged, so the merge filters the old
     # `git:` spec out of settings.packages by package name.
     "@HOME@/Proyectos/pi-loon/pi-night-shift"
-    "@HOME@/.local/share/loon-pi-packages/pi-jev-context-guard"
     "@HOME@/.local/share/loon-pi-packages/pi-ghost-tools"
   ];
 
@@ -78,7 +76,6 @@ let
     "pi-commandcode-provider"
     "pi-secrets"
     "pi-night-shift"
-    "pi-jev-context-guard"
     "pi-ghost-tools"
   ];
 
@@ -312,6 +309,12 @@ let
     # plugin retirado.
     "pi-mistral-vibe-provider"
     "mistral-pi"
+    # Guard de contexto Jev retirado (2026-12-06) por decisión del dueño. Sin
+    # esta entrada el nombre sobreviviría en settings.packages, porque la fusión
+    # solo une listas y nunca borra; ahí la ruta local se identifica por su
+    # último segmento, que es `pi-jev-context-guard`. Su fuente y el symlink del
+    # home se fueron con el paquete.
+    "pi-jev-context-guard"
   ];
 
   # Entradas de `extensions` que este repo escribió y ya no quiere. La fusión
@@ -1283,23 +1286,10 @@ writeShellApplication {
     }
     ${lib.optionalString gentleShellEnable "reconcile_gentle_shell"}
 
-    # Raiz de los paquetes locales de Pi. Solo el guard de contexto Jev queda
-    # enlazado aqui: los bytes son del flake y el home guarda la identidad.
+    # Raiz de los paquetes locales de Pi: el home guarda la identidad y el flake
+    # los bytes. Solo la usa la limpieza de restos de plugins retirados.
     local_package_root="$HOME/.local/share/loon-pi-packages"
-    mkdir -p "$local_package_root"
 
-    # El guard de contexto Jev vivía como directorio copiado a mano en el home:
-    # el repo tenía su fuente pero nada la desplegaba, así que un cambio en
-    # pkgs/pi-jev-context-guard no llegaba nunca a Pi. Se enlaza como el resto:
-    # los bytes son del flake y el home solo guarda la identidad.
-    jev_guard_source="$local_package_root/pi-jev-context-guard"
-    if [ ! -L "$jev_guard_source" ] || [ "$(readlink -f "$jev_guard_source" || true)" != "${piJevContextGuard}" ]; then
-      if [ -e "$jev_guard_source" ] || [ -L "$jev_guard_source" ]; then
-        mkdir -p "$backup_dir/local-packages"
-        mv "$jev_guard_source" "$backup_dir/local-packages/pi-jev-context-guard"
-      fi
-      ln -s "${piJevContextGuard}" "$jev_guard_source"
-    fi
 
     # Install Pi only when absent. Subsequent upgrades belong to `pi update`,
     # which now sees a normal, writable global npm installation.
@@ -1460,6 +1450,10 @@ writeShellApplication {
     # node_modules y Pi la cargaría igual.
     retire_package "pi-antigravity"
     rm -rf "$local_package_root/pi-antigravity-alt"
+    # El guard de contexto Jev se enlazaba en el home desde el flake. Al
+    # retirarlo su enlace queda colgando de un store path que ya nada
+    # mantiene vivo, así que se borra aquí como el resto de restos locales.
+    rm -f "$local_package_root/pi-jev-context-guard"
     rm -f "$agent_dir/commandcode-models.json"
     rm -f "$agent_dir/state/antigravity-quota-fallback.json"
 
