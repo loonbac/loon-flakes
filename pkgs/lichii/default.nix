@@ -1,8 +1,9 @@
 # Paquete "lichii": launcher estable de Lichii, emulador experimental de
 # Nintendo Switch y Switch 2 (fork de Eglantine/Eden/Yuzu/Sudachi, GPL-3.0).
 #
-# Mismo criterio que pkgs/eglantine (ver allí el detalle de la política de
-# versiones): no está en nixpkgs, el proyecto no publica instalador para Linux
+# Mismo criterio que pkgs/filmcraft y pkgs/open-video-downloader (launcher
+# mutable; ver «Política obligatoria de versiones» en AGENTS.md): no está en
+# nixpkgs, el proyecto no publica instalador para Linux
 # (solo el AppImage autocontenido y un tar.gz con libs del sistema) y no hay CI
 # de metadatos en este repo. Por tanto launcher mutable: Nix instala el
 # comando, el AppImage se descarga a ~/.local/share/lichii-appimage/ solo si

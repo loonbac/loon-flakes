@@ -131,13 +131,9 @@ in
     codexLatest
     (pkgs.callPackage ../../pkgs/cline-launcher { })
     zoom-us
-    # Eglantine: emulador de Nintendo Switch 2 (fork de Eden/Yuzu). Es un
-    # launcher mutable — el AppImage vive en ~/.local/share/eglantine y no se
-    # actualiza en un rebuild; ver pkgs/eglantine para el porqué.
-    (pkgs.callPackage ../../pkgs/eglantine { })
-    # Lichii: fork de Eglantine con soporte de Switch 2. Mismo esquema de
-    # launcher mutable — AppImage en ~/.local/share/lichii-appimage, sin
-    # actualizarse en rebuild; ver pkgs/lichii.
+    # Lichii: emulador de Nintendo Switch y Switch 2 (fork de Eden/Yuzu). Es un
+    # launcher mutable — el AppImage vive en ~/.local/share/lichii-appimage y
+    # no se actualiza en un rebuild; ver pkgs/lichii para el porqué.
     (pkgs.callPackage ../../pkgs/lichii { })
     # NS-USBLoader: instala juegos en la Switch por USB (modos Awoo/Tinfoil/
     # NXDT además de payloads RCM). Atributo sin pin de versión: la subida le

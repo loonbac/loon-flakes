@@ -2,8 +2,8 @@
 # (antes youtube-dl-gui, de jely2002), GUI Tauri/Vue sobre yt-dlp para bajar
 # vídeo, audio, subtítulos y metadatos de cientos de sitios.
 #
-# Mismo criterio que pkgs/filmcraft, pkgs/eglantine y pkgs/lichii (ver allí el
-# detalle de la política de versiones de AGENTS.md): no está en nixpkgs, y
+# Mismo criterio que pkgs/filmcraft y pkgs/lichii (ver allí el detalle de la
+# política de versiones de AGENTS.md): no está en nixpkgs, y
 # aunque publica AppImage/.deb, ninguno corre tal cual en NixOS. La política
 # prohíbe pins manuales nuevos, así que esto es un launcher mutable: Nix
 # instala el comando, el .desktop y los iconos; el AppImage se descarga a
@@ -41,7 +41,7 @@ let
     text = ''
       # Directorio propio del launcher, separado de los datos de la app para que
       # un "borrar datos" no se lleve el binario por delante (mismo motivo que
-      # en eglantine/lichii/filmcraft).
+      # en lichii/filmcraft).
       data_dir="''${XDG_DATA_HOME:-$HOME/.local/share}/open-video-downloader-appimage"
       app="$data_dir/open-video-downloader.AppImage"
 

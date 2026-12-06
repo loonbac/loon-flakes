@@ -1,15 +1,15 @@
 # Paquete "filmcraft": launcher estable de FilmCraft, editor de vídeo no
 # lineal profesional escrito en Rust (MIT OR Apache-2.0, del equipo ArtCraft).
 #
-# Mismo criterio que pkgs/eglantine y pkgs/lichii (ver allí el detalle de la
-# política de versiones): no está en nixpkgs, y aunque publican AppImage, .deb,
+# Mismo criterio que pkgs/lichii y pkgs/open-video-downloader (ver allí el
+# detalle de la política de versiones): no está en nixpkgs, y aunque publican AppImage, .deb,
 # .rpm, flatpak, .pkg.tar.zst y tarball para Linux, ninguno de esos formatos se
 # instala tal cual en NixOS. Por tanto launcher mutable: Nix instala el comando,
 # el AppImage se descarga a ~/.local/share/filmcraft-appimage/ solo si falta, y
 # NUNCA se actualiza en un rebuild ni en un arranque. Refrescarlo es una orden
 # explícita: `filmcraft --update`.
 #
-# Diferencia con eglantine/lichii: esos proyectos nombran su asset sin versión
+# Diferencia con lichii: esos proyectos nombran su asset sin versión
 # (p. ej. `lichii-linux-x86_64-pgo.AppImage`), así que
 #   /releases/latest/download/<asset>
 # resuelve sin fijar nada. Aquí los assets SÍ llevan el número
@@ -18,7 +18,7 @@
 # política. La salida sin pin es resolver el asset en tiempo de descarga: la API
 # pública de GitHub entrega el browser_download_url de la última release, y si
 # esa ruta falla se cae al tag que devuelve el redirect de /releases/latest
-# (mismo truco que usan eglantine/lichii para anotar la versión instalada).
+# (mismo truco que usa lichii para anotar la versión instalada).
 # En ningún caso el número de versión viaja dentro de este archivo.
 #
 # El AppImage no corre tal cual en NixOS (runtime FHS ausente → stub-ld), por
@@ -36,7 +36,7 @@ let
       # Directorio propio del launcher, SEPARADO de los proyectos del editor:
       # FilmCraft guarda sus .fcproj, autosaves y caché en otros sitios, pero
       # aun así la imagen se queda aquí para que un "borrar datos" de la app no
-      # se lleve por delante el binario (mismo motivo que en eglantine/lichii).
+      # se lleve por delante el binario (mismo motivo que en lichii).
       data_dir="''${XDG_DATA_HOME:-$HOME/.local/share}/filmcraft-appimage"
       app="$data_dir/filmcraft.AppImage"
 

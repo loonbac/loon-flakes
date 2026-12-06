@@ -88,7 +88,7 @@
   hardware.brightness.backend = "internal";
   hardware.brightness.command = null;
 
-  # Acceso a /dev/hidraw de los Joy-Con para Eglantine (fork de Yuzu/Eden).
+  # Acceso a /dev/hidraw de los Joy-Con para Lichii (fork de Yuzu/Eden).
   #
   # Su "joycon driver" (enable_joycon_driver=true) abre el mando por hidraw en
   # vez de por /dev/input, y hidraw nace 0600 root: sin esta regla el log
@@ -116,7 +116,7 @@
   # necesita el grupo para abrirlos. Sin él solo queda el ACL de uaccess, y
   # logind NO lo aplica de forma fiable cada vez que el Joy-Con se reconecta:
   # pasó tres veces (2026-11-09 22:22, 2026-11-10 09:19 y 09:24) y en todas
-  # hubo que forzarlo con `udevadm trigger`, con Eglantine fallando
+  # hubo que forzarlo con `udevadm trigger`, con Lichii fallando
   # "Yuzu can't gain access to this device" mientras SDL veía js0 sin más.
   #
   # Con el grupo, la apertura no depende del ACL y sobrevive a cualquier
