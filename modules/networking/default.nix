@@ -22,6 +22,17 @@
     # Gestor de red (WiFi, ethernet, VPNs por GUI).
     networking.networkmanager.enable = true;
 
+    # DNS públicos explícitos para ambos hosts: el DNS entregado por DHCP
+    # (192.168.0.3) puede responder REFUSED (observado en loon-laptop) y rompe
+    # el forwarding de Tailscale MagicDNS (100.100.100.100). Ignorar auto-DNS
+    # en NetworkManager mantiene 100.100.100.100 en /etc/resolv.conf para
+    # MagicDNS y fuerza el reenvío público hacia 1.1.1.1 / 8.8.8.8.
+    networking.nameservers = [ "1.1.1.1" "8.8.8.8" ];
+    networking.networkmanager.connectionConfig = {
+      "ipv4.ignore-auto-dns" = true;
+      "ipv6.ignore-auto-dns" = true;
+    };
+
     # Tethering USB con iPhone: ipheth expone el hotspot como una interfaz
     # Ethernet y usbmuxd prepara los permisos y la comunicación con iOS.
     # NetworkManager la detecta y configura automáticamente al activar
