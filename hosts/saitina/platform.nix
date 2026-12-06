@@ -64,6 +64,11 @@
   boot.kernelParams = [ "modprobe.blacklist=hid_microsoft" ];
   boot.extraModprobeConfig = ''
     install hid_microsoft /bin/true
+    # El adaptador Intel entra en autosuspend y el enlace Bluetooth sufre
+    # «hci0: link tx timeout», lo que degrada el flujo de informes del mando y
+    # hace que los consumidores lo den por perdido. Con el autosuspend apagado
+    # desaparecen esos timeouts.
+    options btusb enable_autosuspend=0
   '';
 
   # GTX 1070 = Pascal: la rama 595 ya no la soporta, así que el driver
