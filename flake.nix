@@ -7,8 +7,12 @@
     # del sistema y volveria a la 1.x.
     nixpkgs-unstable.url = "github:NixOS/nixpkgs/nixos-unstable";
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
-    # Citron Nextendo: empaqueta los AppImages Linux oficiales en URLs
-    # inmutables y expone un módulo NixOS reutilizable; no recompila Citron.
+    # Citron Nextendo: input declarado pero SIN usar. Su paquete y su módulo
+    # apuntan a fetchurl fijos muertos (icono y reglas udev: 404 en el rev
+    # anclado, 403 de Cloudflare en el último), así que el emulador se instala
+    # desde `pkgs/citron-nextendo` (launcher mutable que baja el AppImage y
+    # aporta esos dos archivos). Se conserva el input para poder volver a él
+    # cuando su empaquetador republique los archivos: decisión aparte.
     citron-nextendo = {
       url = "github:loonbac/citron-nextendo-nix";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -123,7 +127,8 @@
             postFixup = "true";
           });
 
-      citronNextendoPackage = citron-nextendo.packages.${system}.default;
+      # Aliases de compatibilidad del input externo: se mantienen exportados
+      # (evalúan sin descargar nada) aunque el host use nuestro launcher.
       citronNextendoOverlay = citron-nextendo.overlays.default;
       citronNextendoModule = citron-nextendo.nixosModules.default;
 
@@ -151,8 +156,8 @@
           opencode = nixpkgs-unstable.legacyPackages.${system}.opencode;
           helium-browser = helium-browser.packages.${system}.default;
           vscode-insiders = vscode-insiders;
-          antigravity-cli = antigravity-nix.packages.${system}.google-antigravity-cli;
           inherit citron-nextendo;
+          antigravity-cli = antigravity-nix.packages.${system}.google-antigravity-cli;
           # PORT llega como paquete ya resuelto: el modulo no debe conocer
           # inputs del flake ni llamar a getFlake, que exigiria --impure.
           port = port.packages.${system}.default;
@@ -242,9 +247,11 @@
         pi-gpt-fast-mode-shared = gptFastModeShared;
         gentle-ai-bootstrap = gentleAiBootstrap;
         gentle-stack-update = gentleStackUpdate;
-        # Fork de Citron Neo con juego online mediante Nextendo Network.
-        citron-nextendo = citronNextendoPackage;
-        citron-nextendo-v3 = citron-nextendo.packages.${system}.citron-nextendo-v3;
+        # Fork de Citron Neo con juego online mediante Nextendo Network: launcher
+        # mutable propio (AppImage en el home), ver pkgs/citron-nextendo.
+        citron-nextendo = pkgs.callPackage ./pkgs/citron-nextendo { };
+        # Mismo launcher: instala el AppImage `x86_64_v3` (Zen 3 / AVX2).
+        citron-nextendo-v3 = pkgs.callPackage ./pkgs/citron-nextendo { };
         veadotube-mini = veadotubeMiniPackage;
         obs-pwvideo = obsPwvideoPackage;
         cline = pkgs.callPackage ./pkgs/cline-launcher { };

@@ -1,0 +1,26 @@
+# Reglas udev de Citron Nextendo: mandos Nintendo y `/dev/uinput`.
+#
+# Por qué existen: el emulador necesita leer los mandos por `hidraw` y crear su
+# dispositivo de entrada virtual (giroscopio, mandos emulados) en `/dev/uinput`.
+# Sin reglas, eso solo funciona como root. `TAG+="uaccess"` deja que
+# systemd-logind conceda acceso al usuario de la sesión activa por ACL, en vez
+# de abrir los nodos a todo el sistema con MODE="0666".
+#
+# El VID 057e es Nintendo: Switch Pro Controller, pares de joy-con y los
+# mandos NSO. Los mandos de otras marcas (Xbox, DualSense, genéricos) ya llegan
+# cubiertos por las reglas de nixpkgs o por el `hidraw` de SDL.
+#
+# Este archivo lo instala pkgs/citron-nextendo en
+# `$out/lib/udev/rules.d/72-citron-input.rules`; el paquete se declara en
+# `services.udev.packages` desde hosts/saitina/gaming.nix.
+
+# Lectura/escritura del hidraw de los mandos Nintendo.
+KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="057e", TAG+="uaccess"
+
+# Cualquier dispositivo USB de Nintendo (modo de apareamiento o mandos que no
+# se presenten como hidraw).
+SUBSYSTEM=="usb", ATTR{idVendor}=="057e", TAG+="uaccess"
+
+# Nodo virtual de entrada: ahí el emulador publica sus mandos emulados y el
+# movimiento. `static_node` lo crea aunque nadie lo haya abierto todavía.
+KERNEL=="uinput", TAG+="uaccess", OPTIONS+="static_node=uinput"

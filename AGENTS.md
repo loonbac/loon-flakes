@@ -496,25 +496,63 @@ y `cert` (solo claves), leído de `modules/services/openssh/ssh-auth-mode`.
 - **Si el voice chat se queda en "RTC Connecting"**: el valor está mal — usar
   `default_public_and_private_interfaces` (ver Lecciones aprendidas).
 
-### Actualizar Citron Nextendo
+### Instalar y actualizar Citron Nextendo
 
-- **Fuente externa**: el input `citron-nextendo` de `flake.nix` consume el flake
-  público independiente `github:loonbac/citron-nextendo-nix`; este repo no
-  compila ni refleja artefactos de Citron.
-- **Paquete/módulo**: provienen de los outputs `packages`, `overlays` y
-  `nixosModules` del flake externo. `loon-flakes` conserva aliases públicos por
-  compatibilidad.
-- **Activación exclusiva**: `hosts/nixos-pc/gaming.nix`, con la variante
-  `x86_64_v3` para el Ryzen 7 5700X. No habilitarlo en los demás hosts.
-- **Actualización automática**:
-  `loonbac/citron-nextendo-nix/.github/workflows/update.yml` espera una release
-  Linux oficial exitosa, verifica los SHA-256 de sus tres AppImages, los copia
-  byte por byte a una release inmutable y actualiza sus hashes Nix.
-- Para traer una release nueva a NixOS se usa el flujo normal `rebuild update`,
-  que actualiza el input en `flake.lock`; un rebuild normal no hace downgrade.
-- No compilar Citron localmente para validar este módulo. Probar solo la
-  evaluación o el paquete AppImage ya publicado; el build C++ puede consumir
-  decenas de GiB de RAM.
+- **Qué es**: `pkgs/citron-nextendo/` instala como **launcher mutable** el
+  Citron Nextendo (fork de Citron Neo con los servidores de Nextendo). Nix
+  aporta el comando, el `.desktop`, el icono y las reglas udev; el AppImage se
+  descarga al home. Mismo esquema que `pkgs/lichii` y `pkgs/nextendo` y misma
+  política: nada de versiones fijas en el repo ni de compilar Citron (el build
+  C++ consume decenas de GiB de RAM).
+- **Por qué no se usa el flake externo**: el input `citron-nextendo`
+  (`github:loonbac/citron-nextendo-nix`) sigue declarado en `flake.nix` pero
+  **sin consumir**, porque su paquete **no se puede construir**: sus dos
+  `fetchurl` fijos (`icon`, `inputRules`) apuntan a URLs muertas — GitHub
+  devuelve 404 desde `60874370a` (el repo del proyecto dejó de ser público) y
+  `git.nextendo.network` responde 403 con desafío de Cloudflare en `d3df71e`.
+  El AppImage sí descarga, así que el launcher local lo usa tal cual y aporta
+  esos dos archivos: el icono se extrajo del propio AppImage y las reglas udev
+  están escritas aquí. No sustituir el AppImage por una compilación propia ni
+  inventar hashes.
+- **Canal y variante**: asset `x86_64_v3` (AVX2/BMI2/FMA), el que corresponde
+  al Ryzen 5 5500 (Zen 3). No hay URL estable sin versión (el nombre del asset
+  lleva el commit), así que el canal móvil es `citron --update`: resuelve la
+  última release desde la API de GitHub y verifica el `digest` sha256 que
+  GitHub publica por asset. `pkgs/citron-nextendo/sources.json` solo guarda el
+  asset por defecto con su sha256 (metadatos reproducibles, no un pin).
+- **Dónde queda cada cosa**:
+  - AppImage y nota de versión: `~/.local/share/citron-nextendo/`
+    (`citron.AppImage`, `release`). Directorio aparte a propósito: así borrar
+    datos del emulador no se lleva la imagen.
+  - Comando: `bin/citron`.
+  - Entrada de escritorio: `share/applications/org.citron_emu.citron.desktop`
+    (`Exec=citron %f`, `StartupWMClass=org.citron_emu.citron`,
+    `PrefersNonDefaultGPU=true`, categorías `Game;Emulator;`).
+  - Icono: `share/icons/hicolor/256x256/apps/org.citron_emu.citron.png`.
+  - Reglas udev: `lib/udev/rules.d/72-citron-input.rules` (hidraw de mandos
+    Nintendo VID `057e`, USB genérico y `/dev/uinput` con `uaccess`, para
+    mandos y dispositivo virtual sin root). Se instalan porque el paquete está
+    en `services.udev.packages`.
+- **Datos del emulador** (verificado al arrancarlo): `~/.local/share/citron/`
+  con `nand/` (claves `prod.keys`/`title.keys`, firmware, partidas),
+  `keys/`, `sdmc/`, `load/`, `dump/`, `tas/`, `shader/`, `screenshots/`,
+  `crash_dumps/` y `log/`; la configuración de la GUI es
+  `~/.config/citron/qt-config.ini` (ahí viven `Paths`/`recentFiles`, o sea la
+  carpeta de juegos). Nada de eso se declara en Nix: es material del usuario.
+- **No usar `appimage-run` para esta imagen**: el AppImage es DwarFS y
+  `appimage-run` de nixpkgs solo extrae SquashFS (`Can't find a valid SQUASHFS
+  superblock`). Se ejecuta directamente: su runtime (uruntime + sharun) trae
+  loader y bibliotecas, y monta la imagen con FUSE — de ahí
+  `programs.fuse.enable = true` en el host.
+- **Activación (exclusiva de `saitina`)**: `hosts/saitina/gaming.nix` declara el
+  paquete una vez en un `let` y lo usa en `environment.systemPackages`,
+  `services.udev.packages` y `programs.fuse`. Nunca en `modules/`.
+- **Actualizar**: `citron --update` (descarga, verifica sha256 y sustituye el
+  AppImage; deja la nota en `~/.local/share/citron-nextendo/release`). Un
+  rebuild **no** toca la imagen instalada. No hay paso por `rebuild update`
+  para este paquete: con `--update` basta.
+
+### Instalar y configurar Nextendo (Ryujinx)
 
 ### Instalar y configurar Nextendo (Ryujinx)
 
