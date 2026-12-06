@@ -516,6 +516,41 @@ y `cert` (solo claves), leído de `modules/services/openssh/ssh-auth-mode`.
   evaluación o el paquete AppImage ya publicado; el build C++ puede consumir
   decenas de GiB de RAM.
 
+### Instalar y configurar Nextendo (Ryujinx)
+
+- **Qué es**: `pkgs/nextendo/` instala Ryujinx-Nextendo (fork con servidores
+  propios). Upstream publica **solo** un tarball portable que se autoactualiza,
+  así que Nix aporta el lanzador estable y los bytes mutables viven fuera del
+  store: la versión no se fija nunca en el repo.
+- **Dónde viven los datos**: `~/.local/share/nextendo/`
+  - `apps/<tag>/` — binarios de la versión descargada (`NEXTENDO_DATA_DIR`
+    mueve la raíz; `nextendo --update` fuerza reinstalar la última release).
+  - `current` → `apps/<tag>` (rename atómico al actualizar).
+  - `data/` — el `portable/` del emulador: claves, firmware, partidas, cuentas,
+    mods y `Config.json`. Cada versión lo alcanza con un enlace relativo, así
+    que actualizar binarios nunca mueve ni borra datos del usuario.
+- **FHS**: el binario es .NET self-contained y enlaza libs nativas propias
+  (SDL3, SkiaSharp, libav, libsoundio) que esperan rutas FHS para fontconfig,
+  audio y X11. Por eso corre dentro de `buildFHSEnv` (`nextendo-fhs`); los
+  drivers de GPU llegan de `/run/opengl-driver`, que el entorno enlaza desde la
+  raíz real.
+- **Claves y firmware** (material del usuario, nunca en el repo):
+  - `data/system/prod.keys` y `data/system/title.keys`.
+  - Firmware en `data/bis/system/Contents/registered/`, **un directorio por
+    NCA** (`<id>.nca/00`), no archivos planos: colocarlos como archivo suelto
+    rompe el montaje del sistema con
+    `KeyNotFoundException: The given key 'BuiltInSystem'`.
+  - Un zip de firmware tiene que traer los NCA reales, no solo los
+    `*.cnmt.nca` de metadatos: instalar un zip parcial deja el emulador sin
+    sistema y falla igual aunque las claves estén bien.
+- **Títulos**: `Config.json` → `game_dirs` (hoy
+  `/home/saito/Games/HELL/juegos ryujinxs`). El emulador indexa NSP/XCI de las
+  carpetas declaradas; no hace falta reinstalar nada al añadir juegos ahí.
+- **Verificar**: `nextendo` abre la ventana `Ryujinx Nextendo <versión>`; al
+  lanzar un juego el log (`data/Logs/Ryujinx_*.log`) dice
+  `Using Firmware Version: <x>`, `keyError=False` y el backend de GPU
+  (`PrintGpuInformation`).
+
 ### Editar AnyDesk (escritorio remoto)
 
 - **Módulo**: `modules/programs/anydesk/default.nix`. nixpkgs no trae módulo

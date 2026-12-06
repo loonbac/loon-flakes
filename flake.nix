@@ -227,6 +227,9 @@
         filmcraft = pkgs.callPackage ./pkgs/filmcraft { };
         # Emulador de Switch y Switch 2: launcher mutable (AppImage en el home).
         lichii = pkgs.callPackage ./pkgs/lichii { };
+        # Ryujinx con los servidores de Nextendo: tarball portable mutable,
+        # descargado al home por el lanzador (nunca versionado en el repo).
+        nextendo = pkgs.callPackage ./pkgs/nextendo { };
         gentle-ai = gentleAiLauncher;
         gentle-ai-runtime-update = gentleAiRuntimeUpdater;
         engram = engramLauncher;
