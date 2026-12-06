@@ -340,6 +340,30 @@ no debe rellenarlas con una versión fija por iniciativa propia.
 
 ---
 
+### Un paquete más nuevo sin mover `nixpkgs`
+
+El canal `nixpkgs-unstable` ya es input del flake (lo usa OpenCode). Para
+actualizar **solo un paquete** se pasa por `specialArgs` en `mkHost` y el módulo
+lo consume con fallback a `pkgs`:
+
+```nix
+# flake.nix → specialArgs
+tailscale = nixpkgs-unstable.legacyPackages.${system}.tailscale;
+
+# módulo
+{ tailscale ? null, pkgs, ... }:
+{
+  services.tailscale.package = if tailscale != null then tailscale else pkgs.tailscale;
+}
+```
+
+Sirve para binarios estáticos o autocontenidos (Tailscale es Go con
+`CGO_ENABLED=0`): no arrastra el resto del sistema. **No** sirve para paquetes
+que enlazan bibliotecas del sistema, donde mezclar canales rompe el enlazado.
+No es un pin: se mueve con `nix flake update nixpkgs-unstable`.
+
+---
+
 ## Tareas comunes
 
 ### Instalar un paquete (ej. "instala vlc")
