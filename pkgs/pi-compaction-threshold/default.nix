@@ -37,9 +37,8 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     description = "Red de seguridad contra desbordamiento de contexto para modelos de Pi";
     longDescription = ''
       Configura un margen de seguridad (90% de la ventana de contexto) para que la
-      auto-compactación nativa de Pi actúe únicamente como red de salvaguarda ante
-      desbordamientos si el context guard de Jev falla o no está presente.
-      La política de cadencia de compactación efectiva la decide Jev.
+      auto-compactación nativa de Pi actúe como red de salvaguarda cerca del
+      límite, sin compactar antes de tiempo en modelos de ventana grande.
     '';
     license = lib.licenses.mit;
     platforms = lib.platforms.linux;

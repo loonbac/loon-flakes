@@ -7,9 +7,9 @@
 // ~984k tokens antes de compactar.
 //
 // Esta herramienta deriva una reserva por modelo para que la auto-compactación propia
-// de Pi actúe como red de seguridad (overflow protection) cerca del límite (90%),
-// dejando la política de cadencia real al context guard de Jev. Solo añade o actualiza
-// entradas: un modelo que falte en un catálogo parcial conserva la reserva que tenía.
+// de Pi actúe como red de seguridad (overflow protection) cerca del límite (90%).
+// Solo añade o actualiza entradas: un modelo que falte en un catálogo parcial
+// conserva la reserva que tenía.
 
 import fs from "node:fs";
 import os from "node:os";
@@ -18,9 +18,8 @@ import { execFileSync } from "node:child_process";
 
 const VERSION = "1.0.0";
 
-// Red de seguridad contra desbordamiento (overflow protection), no política de cadencia.
-// La cadencia la decide el context guard de Jev; este umbral es solo una salvaguarda
-// para que la auto-compactación propia de Pi solo actúe cerca del límite del contexto.
+// Red de seguridad contra desbordamiento (overflow protection): este umbral hace que
+// la auto-compactación propia de Pi solo actúe cerca del límite del contexto.
 export const OVERFLOW_SAFETY_RATIO = 0.90;
 
 const DEFAULTS = {
