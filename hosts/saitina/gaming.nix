@@ -19,13 +19,6 @@ let
     "runtime/org.freedesktop.Platform.GL32.nvidia-${nvidiaFlatpakVer}/x86_64/1.4"
   ];
 
-  # Citron Nextendo como launcher mutable (ver pkgs/citron-nextendo): Nix
-  # aporta comando, `.desktop`, icono y reglas udev; el AppImage se descarga al
-  # home solo si falta (`citron --update` lo refresca). Se declara una vez y se
-  # reutiliza para el catálogo y para las reglas udev. El paquete del flake
-  # externo no se usa: sus fetchurl de icono/reglas están muertos.
-  citronNextendo = pkgs.callPackage ../../pkgs/citron-nextendo { };
-
   # El sandbox de Flatpak no ve `/nix/store`: sin esto el runtime GE que arma
   # `epic-ge-runtime` queda con enlaces rotos y Fortnite muere con exit 127.
   # Se expone solo el árbol de GE (ver epic-fortnite.nix), en solo lectura.
@@ -34,11 +27,11 @@ in
 {
   programs.steam.enable = true;
 
-  # El runtime del AppImage monta su propia imagen, así que necesita FUSE.
-  programs.fuse.enable = true;
-
-  # Mandos por hidraw y `/dev/uinput` sin root: las reglas vienen del paquete.
-  services.udev.packages = [ citronNextendo ];
+  # Citron Nextendo NO se instala en saitina: su AppImage comparte árbol con
+  # Lichii (`~/.local/share/lichii` y `~/.config/lichii`) y le reescribe
+  # `profiles.dat`, dejando las partidas huérfanas. El paquete vive en
+  # `pkgs/citron-nextendo` y se usa con `nix run .#citron-nextendo` solo en una
+  # máquina sin Lichii. Ver AGENTS.md (sección Citron Nextendo).
 
   # Epic Games Launcher corre en Flatpak; EAC v2 corre en el host, no dentro
   # del sandbox (de ahí el servicio `easyanticheat_eos`, ver ./eac.nix). Los
@@ -71,7 +64,6 @@ in
 
   environment.systemPackages = [
     (pkgs.callPackage ../../pkgs/twintaillauncher { })
-    citronNextendo
     # Ryujinx con los servidores de Nextendo: Nix aporta el lanzador y el
     # tarball portable se descarga/actualiza en el home (`nextendo --update`).
     (pkgs.callPackage ../../pkgs/nextendo { })

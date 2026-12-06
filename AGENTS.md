@@ -496,9 +496,26 @@ y `cert` (solo claves), leído de `modules/services/openssh/ssh-auth-mode`.
 - **Si el voice chat se queda en "RTC Connecting"**: el valor está mal — usar
   `default_public_and_private_interfaces` (ver Lecciones aprendidas).
 
-### Instalar y actualizar Citron Nextendo
+### Citron Nextendo (empaquetado, NO instalado en saitina)
 
-- **Qué es**: `pkgs/citron-nextendo/` instala como **launcher mutable** el
+- **Aviso, leer antes de instalarlo**: en `saitina` **no se instala**. Su
+  AppImage escribe en `~/.local/share/lichii` y `~/.config/lichii` porque
+  comparte árbol con **Lichii** (misma familia Eden): sobrescribe
+  `nand/system/save/8000000000000010/su/avators/profiles.dat` y añade un perfil
+  propio en `nand/user/save/0000000000000000/`, con lo que Lichii da el perfil
+  del usuario por huérfano («save directories with no attached profile»), y los
+  juegos crashean. Además inyecta firmware y claves en el `nand` de Lichii, que
+  trabaja sin firmware. El paquete se conserva para `nix run
+  .#citron-nextendo` en una máquina **sin** Lichii, o aislado con un `$HOME`
+  propio.
+- **Recuperación si vuelve a pasar**: restaurar `profiles.dat` y
+  `nand/user/save` desde la copia que la propia app deja en
+  `~/.local/share/lichii.lichii-import-*.backup` (snapshot completo del árbol,
+  tomado antes del daño) con `rsync -a --delete <backup>/ ~/.local/share/lichii/`,
+  y borrar el perfil ajeno (`69AF…` en el incidente del 2026-12-06) de
+  `nand/user/save/0000000000000000/`. Snapshots del incidente:
+  `~/Games/DATA/Emuladores/respaldo-incidente-citron-*`.
+- **Qué es**: `pkgs/citron-nextendo/` empaqueta como **launcher mutable** el
   Citron Nextendo (fork de Citron Neo con los servidores de Nextendo). Nix
   aporta el comando, el `.desktop`, el icono y las reglas udev; el AppImage se
   descarga al home. Mismo esquema que `pkgs/lichii` y `pkgs/nextendo` y misma
