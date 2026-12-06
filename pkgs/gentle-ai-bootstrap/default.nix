@@ -1450,6 +1450,10 @@ writeShellApplication {
     # node_modules y Pi la cargaría igual.
     retire_package "pi-antigravity"
     rm -rf "$local_package_root/pi-antigravity-alt"
+    # El guard de contexto Jev se enlazaba en el home desde el flake. Al
+    # retirarlo su enlace queda colgando de un store path que ya nada
+    # mantiene vivo, así que se borra aquí como el resto de restos locales.
+    rm -f "$local_package_root/pi-jev-context-guard"
     rm -f "$agent_dir/commandcode-models.json"
     rm -f "$agent_dir/state/antigravity-quota-fallback.json"
 
