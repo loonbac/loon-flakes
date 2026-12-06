@@ -120,8 +120,8 @@ let
   #
   # Ningún valor secreto va aquí: el repo es público. `apiKey` se resuelve con
   # `!command` contra un archivo 0600 del home, así que la credencial vive solo
-  # en ~/.config/inception/api-key y nunca entra al repo ni al store.
-  # Providers con las credenciales de loonbac (inception).
+  # en ~/.config/<provider>/api-key y nunca entra al repo ni al store.
+  # Providers con las credenciales de loonbac (inception, subq).
   piModelProviders = lib.optionalAttrs personalPiProviders {
     inception = {
       name = "Inception Labs";
@@ -157,6 +157,53 @@ let
           };
           contextWindow = 1000000;
           maxTokens = 131072;
+        }
+      ];
+    };
+
+    # SubQ oficial (api.subq.ai). Savant razona siempre y solo admite
+    # `temperature` 1, así que el modelo no declara `off` en
+    # `thinkingLevelMap`: Pi nunca pide temperatura propia y el nivel de
+    # thinking sigue mapeando a `reasoning_effort`. Verificado contra la API
+    # real: `developer` no es un rol válido (400) y `xhigh`/`max`/`minimal` se
+    # aceptan tal cual, por eso no hacen falta alias. Savant es preview y no
+    # cobra, por eso `cost` va en cero en vez de inventar tarifas.
+    subq = {
+      name = "SubQ";
+      baseUrl = "https://api.subq.ai/v1";
+      api = "openai-completions";
+      apiKey = "!cat ${loonHome}/.config/subq/api-key";
+      compat = {
+        supportsDeveloperRole = false;
+        supportsReasoningEffort = true;
+        thinkingFormat = "openai";
+        maxTokensField = "max_completion_tokens";
+      };
+      models = [
+        {
+          id = "subq-savant-latest";
+          name = "SubQ Savant";
+          reasoning = true;
+          thinkingLevelMap = {
+            off = null;
+            minimal = "minimal";
+            low = "low";
+            medium = "medium";
+            high = "high";
+            xhigh = "xhigh";
+            max = "max";
+          };
+          input = [ "text" "image" ];
+          cost = {
+            input = 0;
+            output = 0;
+            cacheRead = 0;
+            cacheWrite = 0;
+          };
+          # El contexto de 4M se reparte entre entrada y salida; estos dos
+          # valores salen de la propia documentación de Savant para agentes.
+          contextWindow = 3872000;
+          maxTokens = 128000;
         }
       ];
     };
