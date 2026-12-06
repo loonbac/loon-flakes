@@ -1035,6 +1035,22 @@ y `cert` (solo claves), leído de `modules/services/openssh/ssh-auth-mode`.
   Lichii guarda sus bindings en `~/.config/lichii/qt-config.ini` con formato
   `engine:sdl,port:0,pad:0,button:N`; **las entradas con solo `guid:` se ignoran** y el
   emulador las regenera al arrancar, así que una edición a mano en ese formato se pierde.
+- **Los mandos BT genéricos tienen una identidad por modo y BlueZ exige bond**.
+  Un mismo mando puede anunciarse como `BLE_Gam-…` (BLE propietario, sin HID: no
+  aparece en ninguna app), como `Xbox Wireless Controller` (`045E:02FD`) o como
+  `Pro Controller` (`057E:2009`), con **MAC distinta en cada modo**; se cambia
+  con `HOME + X` (Xbox), `HOME + Y` (Switch) o `HOME + A/B` (Android/iOS). BlueZ
+  5.86 rechaza el canal HID de un dispositivo sin bond
+  (`profiles/input/device.c: Rejected connection from !bonded device`) porque
+  `ClassicBondedOnly` viene en `true`; eso deja el mando «conectado» pero sin
+  nodo de entrada. Se desactiva con `hardware.bluetooth.input.General.ClassicBondedOnly
+  = false` (escribe `/etc/bluetooth/input.conf`): **no exige recompilar bluez**,
+  pero deja de exigir bond a *todos* los HID clásicos, no solo a los de
+  confianza. En modo Switch el kernel crea además el nodo `Pro Controller (IMU)`
+  con `INPUT_PROP_ACCELEROMETER` y `ID_INPUT_ACCELEROMETER=1`, que es lo que SDL
+  usa para el giroscopio; Eden lo reporta como `accel=true gyro=true`. Un mando
+  sin esa propiedad, o cuyo descriptor no declare usos de sensor (página `0x20`),
+  no puede dar giroscopio a ninguna app.
 - **Los módulos NVIDIA firmados de CachyOS solo existen por rama**:
   `linux-cachyos-eac-nvidia-open` (Turing+) y `linux-cachyos-eac-nvidia-580xx`
   (Pascal y anteriores). No hay variante genérica; si cambia la GPU hay que

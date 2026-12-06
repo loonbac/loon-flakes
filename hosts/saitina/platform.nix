@@ -15,6 +15,18 @@
     powerOnBoot = true;
   };
 
+  # Mando genérico por Bluetooth: empareja pero no crea bond (`Bonded: no`), y
+  # BlueZ 5.86 rechaza el canal HID de un dispositivo sin bond con
+  # «Rejected connection from !bonded device» (opción ClassicBondedOnly, que
+  # viene en true). Desactivarla es lo que permite que ese mando —y cualquier
+  # HID clásico— funcione por Bluetooth; el precio es que deja de exigir bond a
+  # todos los dispositivos HID clásicos, no solo a los de confianza.
+  hardware.bluetooth.input = {
+    General = {
+      ClassicBondedOnly = false;
+    };
+  };
+
   # Mando Xbox One S/Series por Bluetooth (045E:02FD): lo reclama `hid-generic`
   # y sí publica /dev/input/event, pero numera los botones en el orden del
   # descriptor, así que X, Y, LB, RB, View, Menu y los clics de stick llegan

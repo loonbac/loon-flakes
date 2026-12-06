@@ -176,7 +176,15 @@
   # la prioridad; `module-switch-on-connect` sigue poniendo los audífonos como
   # default al volver a conectarlos. Efecto colateral: una selección manual hecha
   # a mano no se recuerda al reiniciar la sesión.
-  services.pipewire.wireplumber.extraConfig."51-monitor-default-sink" = {
+  #
+  # La ENTRADA tiene el mismo problema por empate: el PD100X y la webcam
+  # (GENERAL WEBCAM) publican ambos `priority.session = 2100`, así que el
+  # default lo decidía el orden de enumeración y tras reiniciar WirePlumber la
+  # webcam se quedaba con el micrófono. Al desactivar el historial de defaults
+  # la prioridad es la única regla, así que el PD100X (decisión del dueño) se
+  # sube por encima de 2100. No se toca la webcam: si el PD100X no está
+  # conectado, debe poder ganar sola.
+  services.pipewire.wireplumber.extraConfig."51-audio-default-targets" = {
     "wireplumber.settings" = {
       "node.restore-default-targets" = false;
     };
@@ -190,6 +198,17 @@
         ];
         actions.update-props = {
           "priority.session" = 600;
+        };
+      }
+      {
+        matches = [
+          {
+            "node.name" =
+              "alsa_input.usb-352f_PD100X_Podcast_Microphone_214b206000000178-00.mono-fallback";
+          }
+        ];
+        actions.update-props = {
+          "priority.session" = 2600;
         };
       }
     ];
