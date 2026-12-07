@@ -419,6 +419,14 @@ QtObject {
 
     // Networking notifica los cambios de enlace; el comando de IP solo se
     // ejecuta cuando cambia la conexión, no cada 3 segundos.
+    //
+    // El evento no basta: cuando NetworkManager se reinicia (cada `switch` de
+    // NixOS lo hace) destruye sus objetos D-Bus y el binding de `Networking` no
+    // se reengancha a los nuevos, así que `claveRed()` se queda congelada y el
+    // sondeo no vuelve a dispararse nunca. El síntoma observado fue la barra
+    // mostrando «sin red» con el cable conectado y ruta por defecto. El
+    // intervalo de `sondeoRed` es la red de seguridad para ese caso: corrige
+    // cualquier evento perdido sin depender de que llegue otro.
     function claveRed() {
         const partes = [];
         for (const dispositivo of Networking.devices.values) {
@@ -444,7 +452,7 @@ QtObject {
             "echo --inalambrico--; " +
             "cat /proc/net/wireless 2>/dev/null"
         ]
-        intervalo: 0
+        intervalo: 30000
         onTextoChanged: estado.actualizarRed(texto)
     }
 
