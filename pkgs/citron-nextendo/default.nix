@@ -24,6 +24,31 @@
 # ya trae loader y bibliotecas, y monta su imagen con FUSE cuando está
 # disponible — por eso el host activa `programs.fuse.enable`.
 #
+# SANDBOX (el motivo de todo esto): Citron viene del código de Eden y, como
+# Lichii, resuelve sus datos en `~/.local/share/citron` y `~/.config/citron`.
+# Pero antes de que esas rutas estuvieran separadas compartía el árbol de
+# Lichii: al arrancar le reescribió `nand/system/save/.../profiles.dat` e
+# inyectó firmware en su `nand`, dejando las partidas huérfanas (2026-12-06,
+# ver AGENTS.md). Para que eso no pueda repetirse, el emulador se ejecuta
+# con un **home privado** (`$data_dir/home`):
+#
+#   $HOME real            -> $data_dir/home  (bind, contenido propio)
+#   ~/.local/share/lichii -> NO se bindea nunca
+#   ~/.config/lichii      -> NO se bindea nunca
+# El emulador se lanza con `HOME` apuntando a `$data_dir/home` y los `XDG_*`
+# dentro de él, así que todas sus rutas (`~/.local/share/citron`,
+# `~/.config/citron`) se resuelven allí. La carpeta de juegos se configura con
+# su ruta absoluta real y se lee directamente: no hay sandbox ni binds, el
+# aislamiento consiste en que el árbol de Lichii no está bajo ese HOME.
+#
+# Sembrado de primera vez (siempre dentro del home privado, nunca del real):
+#   $data_dir/seed/keys/{prod.keys,title.keys}
+#     -> $HOME/.local/share/citron/keys/
+#   $data_dir/seed/firmware/<nca>/ (o los NCA sueltos)
+#     -> $HOME/.local/share/citron/nand/system/Contents/registered/
+# Una vez sembrado no se vuelve a copiar (para no pisar claves o firmware que
+# el usuario actualice desde la GUI); para resembrar, borrar el destino.
+#
 # Variante: `v3` (x86-64-v3 con AVX2/BMI2/FMA), la que corresponde a un Zen 3
 # como el Ryzen 5 5500. No existe URL estable sin versión — el nombre del asset
 # lleva el commit — así que el canal móvil es la API de releases de quien
@@ -37,6 +62,7 @@
 , jq
 , cacert
 , coreutils
+
 }:
 
 let
@@ -117,9 +143,48 @@ let
         echo "citron: $release instalado en $app" >&2
       fi
 
-      # El AppImage es autocontenido (loader y bibliotecas propios): se ejecuta
-      # directamente. `appimage-run` no sirve aquí porque solo extrae SquashFS
-      # y esta imagen es DwarFS.
+      # ------------------------------------------------------------------
+      # Home privado. El build Linux de Nextendo comparte código con Lichii
+      # (familia Eden): si ve el `$HOME` real importa y reescribe
+      # `~/.local/share/lichii` y `~/.config/lichii` — con eso Lichii pierde el
+      # registro de perfiles (`profiles.dat`) y da las partidas por huérfanas.
+      # Con su propio HOME todo lo que escriba aterriza aquí y ninguna ruta de
+      # Lichii existe para la app: aislamiento real sin sandbox.
+      private_home="$data_dir/home"
+      seed_keys="$data_dir/seed/keys"
+      seed_firmware="$data_dir/seed/firmware"
+      emu_data="$private_home/.local/share/citron"
+      firmware_dir="$emu_data/nand/system/Contents/registered"
+
+      install -d -m 0755 "$private_home/.config" "$private_home/.local/share" \
+        "$private_home/.cache" "$private_home/.local/state"
+
+      # Sembrado idempotente: rellena solo lo que falta y nunca pisa lo que el
+      # emulador ya haya escrito en su home.
+      if [ -d "$seed_keys" ]; then
+        install -d -m 0700 "$emu_data/keys"
+        for key in prod.keys title.keys; do
+          if [ -f "$seed_keys/$key" ] && [ ! -e "$emu_data/keys/$key" ]; then
+            cp -p "$seed_keys/$key" "$emu_data/keys/$key"
+            echo "citron: sembrando $key en el home privado" >&2
+          fi
+        done
+      fi
+
+      if [ -d "$seed_firmware" ] && [ -z "$(ls -A "$firmware_dir" 2>/dev/null)" ]; then
+        install -d -m 0755 "$firmware_dir"
+        cp -a "$seed_firmware/." "$firmware_dir/"
+        echo "citron: sembrando firmware en el home privado" >&2
+      fi
+
+      export HOME="$private_home"
+      export XDG_DATA_HOME="$private_home/.local/share"
+      export XDG_CONFIG_HOME="$private_home/.config"
+      export XDG_CACHE_HOME="$private_home/.cache"
+      export XDG_STATE_HOME="$private_home/.local/state"
+
+      # El AppImage es autocontenido (loader y bibliotecas propios); se ejecuta
+      # tal cual: `appimage-run` solo extrae SquashFS y esta imagen es DwarFS.
       exec "$app" "$@"
     '';
   };

@@ -496,78 +496,40 @@ y `cert` (solo claves), leído de `modules/services/openssh/ssh-auth-mode`.
 - **Si el voice chat se queda en "RTC Connecting"**: el valor está mal — usar
   `default_public_and_private_interfaces` (ver Lecciones aprendidas).
 
-### Citron Nextendo (empaquetado, NO instalado en saitina)
+### Citron Nextendo (instalado, con home aislado)
 
-- **Aviso, leer antes de instalarlo**: en `saitina` **no se instala**. Su
-  AppImage escribe en `~/.local/share/lichii` y `~/.config/lichii` porque
-  comparte árbol con **Lichii** (misma familia Eden): sobrescribe
+- **Advertencia, no desactivar el aislamiento**: el build Linux de Nextendo
+  comparte código con **Lichii** (familia Eden). Con el `$HOME` real importa y
+  reescribe `~/.local/share/lichii` y `~/.config/lichii`: sobrescribe
   `nand/system/save/8000000000000010/su/avators/profiles.dat` y añade un perfil
-  propio en `nand/user/save/0000000000000000/`, con lo que Lichii da el perfil
-  del usuario por huérfano («save directories with no attached profile»), y los
-  juegos crashean. Además inyecta firmware y claves en el `nand` de Lichii, que
-  trabaja sin firmware. El paquete se conserva para `nix run
-  .#citron-nextendo` en una máquina **sin** Lichii, o aislado con un `$HOME`
-  propio.
-- **Recuperación si vuelve a pasar**: restaurar `profiles.dat` y
-  `nand/user/save` desde la copia que la propia app deja en
-  `~/.local/share/lichii.lichii-import-*.backup` (snapshot completo del árbol,
-  tomado antes del daño) con `rsync -a --delete <backup>/ ~/.local/share/lichii/`,
-  y borrar el perfil ajeno (`69AF…` en el incidente del 2026-12-06) de
-  `nand/user/save/0000000000000000/`. Snapshots del incidente:
-  `~/Games/DATA/Emuladores/respaldo-incidente-citron-*`.
-- **Qué es**: `pkgs/citron-nextendo/` empaqueta como **launcher mutable** el
-  Citron Nextendo (fork de Citron Neo con los servidores de Nextendo). Nix
-  aporta el comando, el `.desktop`, el icono y las reglas udev; el AppImage se
-  descarga al home. Mismo esquema que `pkgs/lichii` y `pkgs/nextendo` y misma
-  política: nada de versiones fijas en el repo ni de compilar Citron (el build
-  C++ consume decenas de GiB de RAM).
-- **Por qué no se usa el flake externo**: el input `citron-nextendo`
-  (`github:loonbac/citron-nextendo-nix`) sigue declarado en `flake.nix` pero
-  **sin consumir**, porque su paquete **no se puede construir**: sus dos
-  `fetchurl` fijos (`icon`, `inputRules`) apuntan a URLs muertas — GitHub
-  devuelve 404 desde `60874370a` (el repo del proyecto dejó de ser público) y
-  `git.nextendo.network` responde 403 con desafío de Cloudflare en `d3df71e`.
-  El AppImage sí descarga, así que el launcher local lo usa tal cual y aporta
-  esos dos archivos: el icono se extrajo del propio AppImage y las reglas udev
-  están escritas aquí. No sustituir el AppImage por una compilación propia ni
-  inventar hashes.
-- **Canal y variante**: asset `x86_64_v3` (AVX2/BMI2/FMA), el que corresponde
-  al Ryzen 5 5500 (Zen 3). No hay URL estable sin versión (el nombre del asset
-  lleva el commit), así que el canal móvil es `citron --update`: resuelve la
-  última release desde la API de GitHub y verifica el `digest` sha256 que
-  GitHub publica por asset. `pkgs/citron-nextendo/sources.json` solo guarda el
-  asset por defecto con su sha256 (metadatos reproducibles, no un pin).
-- **Dónde queda cada cosa**:
-  - AppImage y nota de versión: `~/.local/share/citron-nextendo/`
-    (`citron.AppImage`, `release`). Directorio aparte a propósito: así borrar
-    datos del emulador no se lleva la imagen.
-  - Comando: `bin/citron`.
-  - Entrada de escritorio: `share/applications/org.citron_emu.citron.desktop`
-    (`Exec=citron %f`, `StartupWMClass=org.citron_emu.citron`,
-    `PrefersNonDefaultGPU=true`, categorías `Game;Emulator;`).
-  - Icono: `share/icons/hicolor/256x256/apps/org.citron_emu.citron.png`.
-  - Reglas udev: `lib/udev/rules.d/72-citron-input.rules` (hidraw de mandos
-    Nintendo VID `057e`, USB genérico y `/dev/uinput` con `uaccess`, para
-    mandos y dispositivo virtual sin root). Se instalan porque el paquete está
-    en `services.udev.packages`.
-- **Datos del emulador** (verificado al arrancarlo): `~/.local/share/citron/`
-  con `nand/` (claves `prod.keys`/`title.keys`, firmware, partidas),
-  `keys/`, `sdmc/`, `load/`, `dump/`, `tas/`, `shader/`, `screenshots/`,
-  `crash_dumps/` y `log/`; la configuración de la GUI es
-  `~/.config/citron/qt-config.ini` (ahí viven `Paths`/`recentFiles`, o sea la
-  carpeta de juegos). Nada de eso se declara en Nix: es material del usuario.
-- **No usar `appimage-run` para esta imagen**: el AppImage es DwarFS y
-  `appimage-run` de nixpkgs solo extrae SquashFS (`Can't find a valid SQUASHFS
-  superblock`). Se ejecuta directamente: su runtime (uruntime + sharun) trae
-  loader y bibliotecas, y monta la imagen con FUSE — de ahí
-  `programs.fuse.enable = true` en el host.
-- **Activación (exclusiva de `saitina`)**: `hosts/saitina/gaming.nix` declara el
-  paquete una vez en un `let` y lo usa en `environment.systemPackages`,
-  `services.udev.packages` y `programs.fuse`. Nunca en `modules/`.
-- **Actualizar**: `citron --update` (descarga, verifica sha256 y sustituye el
-  AppImage; deja la nota en `~/.local/share/citron-nextendo/release`). Un
-  rebuild **no** toca la imagen instalada. No hay paso por `rebuild update`
-  para este paquete: con `--update` basta.
+  propio en `nand/user/save/0000000000000000/`, con lo que Lichii da las
+  partidas del usuario por huérfanas («save directories with no attached
+  profile») y los juegos crashean. Por eso el launcher arranca el AppImage con
+  `HOME=$data_dir/home` y los `XDG_*` dentro de él: ninguna ruta de Lichii
+  existe para la app. Es la única barrera; no «simplificar» el launcher.
+- **Qué instala**: comando `citron`, `.desktop` `org.citron_emu.citron`, icono
+  extraído del propio AppImage y `lib/udev/rules.d/72-citron-input.rules`
+  (hidraw/uinput de mandos Nintendo). `programs.fuse.enable` porque el runtime
+  monta la imagen **DwarFS** con FUSE — `appimage-run` no sirve (solo SquashFS).
+- **Dónde vive**: AppImage y home privado en
+  `~/.local/share/citron-nextendo/{citron.AppImage,home}`. Datos del emulador en
+  `…/home/.local/share/citron/` (`nand`, `keys`, `sdmc`, `load`, `dump`,
+  `shader`, `screenshots`, `play_time`) y config en
+  `…/home/.config/citron/qt-config.ini` (`Paths\gamedirs`: la entrada 4 es
+  `/home/saito/Games/HELL/juegos ryujinxs` con `deep_scan=true`, porque los
+  juegos están en subcarpetas).
+- **Claves y firmware**: se siembran desde
+  `~/.local/share/citron-nextendo/seed/{keys,firmware}` al home privado solo si
+  faltan. Claves `prod.keys`/`title.keys`; firmware como `<id>.nca` **planos**
+  (formato Yuzu/Citron), no `<id>.nca/00` como Ryujinx.
+- **Online**: la cuenta de Nextendo se inicia dentro de la app; el aislamiento
+  es de sistema de archivos y no afecta a la red.
+- **Actualizar**: `citron --update` (resuelve la última release y verifica el
+  sha256 que publica GitHub).
+- **Verificar**: `…/home/.local/share/citron/log/citron_log.txt` debe decir
+  `Installed firmware: NintendoSDK Firmware for NX 23.0.1` y
+  `Host CPU: AMD Ryzen 5 5500`; y `profiles.dat` de Lichii debe conservar su
+  fecha tras abrir Citron (si cambia, el aislamiento está roto).
 
 ### Instalar y configurar Nextendo (Ryujinx)
 
