@@ -11,7 +11,7 @@
     ./quickshell
     ./swaync
     ./equibop
-    ./omafiles
+    ./luciole
     ./yazi
     ./wine
     ./gtk
