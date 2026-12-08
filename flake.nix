@@ -238,8 +238,9 @@
         veadotube-mini = veadotubeMiniPackage;
         obs-pwvideo = obsPwvideoPackage;
         cline = pkgs.callPackage ./pkgs/cline-launcher { };
-        # Explorador de archivos GPUI/Wayland (no está en nixpkgs).
-        omafiles = pkgs.callPackage ./pkgs/omafiles { };
+        # Explorador de archivos nativo de Wayland, C++23/Meson (no está en nixpkgs).
+        # Se publica en la caché binaria: ninguna máquina lo compila en local.
+        luciole = pkgs.callPackage ./pkgs/luciole { };
       };
 
       overlays = {
@@ -283,10 +284,6 @@
         // {
           cargo-target-cache = cargoTargetCache.tests.focused;
           mpvpaper-wallpaper = self.packages.${system}.mpvpaper-wallpaper.tests.focused;
-          # omafiles: comprueba que el wrapper deja libwayland-client al
-          # alcance del dlopen de GPUI. Sin eso el binario compila y luego
-          # aborta con NoWaylandLib, cosa que ni el build ni la eval detectan.
-          omafiles = self.packages.${system}.omafiles.tests.smoke;
         };
     };
 }
