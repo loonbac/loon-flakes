@@ -64,6 +64,15 @@
   # ---- Configuración de Nix (Flakes y CLI moderno) ----
   nix.settings.experimental-features = [ "nix-command" "flakes" ];
 
+  # ---- Optimización del store (deduplicación por hard links) ----
+  # `auto-optimise-store` deduplica los archivos idénticos que aparecen en un
+  # store path nuevo, en el momento de construirlo. `optimise` recorre el store
+  # completo cada semana, para recuperar el deduplicado retroactivo de todo lo
+  # que ya estaba descargado o compilado antes de activar esta opción.
+  nix.settings.auto-optimise-store = true;
+  nix.optimise.automatic = true;
+  nix.optimise.dates = [ "weekly" ];
+
   # ---- Caché binaria propia (Cachix) ----
   # Los paquetes de este repo (port, nixos-updates, loon-launch...) se publican
   # en una caché pública para que la máquina los descargue en vez de compilarlos.
