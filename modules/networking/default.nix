@@ -3,6 +3,11 @@
 { config, lib, pkgs, ... }:
 
 {
+  # ---- Descubrimiento de máquinas en la red ----
+  # Annuncia esta máquina por mDNS y deja ver las demás en el apartado Red de
+  # Luciole. Ver discovery.nix.
+  imports = [ ./discovery.nix ];
+
   # ---- Puertos de desarrollo ----
   # Cada host declara aquí los puertos TCP de sus servidores de desarrollo
   # (p. ej. un frontend Vite y una API axum). El módulo compartido no fija
