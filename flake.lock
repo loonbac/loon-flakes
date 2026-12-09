@@ -231,17 +231,17 @@
         "port-plugins": "port-plugins"
       },
       "locked": {
-        "lastModified": 1796829758,
-        "narHash": "sha256-jcU2btiuqGHMU5mMr1M38vZRrsNU6+sarhkD6On+sKk=",
+        "lastModified": 1796833283,
+        "narHash": "sha256-WFHpg99AGCCeKLqMaZEcg9skpWujHF8KRJfKAzOlde8=",
         "owner": "loonbac",
         "repo": "port",
-        "rev": "31ce10232b2f1cb2787f4c18ac803bd5bb561f92",
+        "rev": "042efea79327f74d9ead6bed6a9612428865ba66",
         "type": "github"
       },
       "original": {
         "owner": "loonbac",
         "repo": "port",
-        "rev": "31ce10232b2f1cb2787f4c18ac803bd5bb561f92",
+        "rev": "042efea79327f74d9ead6bed6a9612428865ba66",
         "type": "github"
       }
     },

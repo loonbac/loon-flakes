@@ -16,11 +16,11 @@
     # local sucia impide que Nix escriba el flake.lock y congela TODAS las
     # actualizaciones del sistema.
     port = {
-      # Pin al merge 31ce102 (fast-ci/Crane, PRs #32/#33, run en verde): rev
-      # cuyo run publicó port-0.1.15 en Cachix contra nixpkgs c8885d2. No
-      # flotar en rama: cualquier cambio de fuente mueve el store path y la
-      # caché deja de servir. Se mueve junto con nixpkgs (mismo PR).
-      url = "github:loonbac/port/31ce10232b2f1cb2787f4c18ac803bd5bb561f92";
+      # Pin al merge 042efea (limpieza CI fast-ci, PRs #34-36, run en verde):
+      # rev cuyo run publicó port-0.1.15 en Cachix contra nixpkgs c8885d2.
+      # La fuente Nix ya excluye workflows/docs, así que tocar el CI ya no
+      # mueve el path; igual no flotar en rama.
+      url = "github:loonbac/port/042efea79327f74d9ead6bed6a9612428865ba66";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     # loon-launch: app launcher Rust/GTK4 (Super+Space, Super+B). Vive en su
