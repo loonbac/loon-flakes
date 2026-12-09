@@ -79,8 +79,5 @@ in
   environment.systemPackages = [
     citronNextendo
     (pkgs.callPackage ../../pkgs/twintaillauncher { })
-    # Ryujinx con los servidores de Nextendo: Nix aporta el lanzador y el
-    # tarball portable se descarga/actualiza en el home (`nextendo --update`).
-    (pkgs.callPackage ../../pkgs/nextendo { })
   ];
 }

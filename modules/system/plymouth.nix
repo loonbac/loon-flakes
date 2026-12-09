@@ -14,8 +14,9 @@ in
   };
 
   # ---- Silent Boot (Arranque 100% limpio sin texto en pantalla) ----
-  # Desactiva mensajes de verbose de NixOS stage 1 y del kernel
-  boot.initrd.verbose = false;
+  # El stage 1 scripted desapareció en 26.11 (solo queda systemd en initrd), así
+  # que `boot.initrd.verbose` ya no existe y su fallo aborta la evaluación. El
+  # silencio se consigue con los parámetros de kernel de abajo.
   boot.consoleLogLevel = 0;
 
   boot.kernelParams = [

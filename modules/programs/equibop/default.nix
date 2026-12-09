@@ -293,14 +293,16 @@ let
 
         # El modal normalmente inicializa currentSettings.contentHint. Como lo
         # omitimos, conserva su valor por defecto (movimiento) en el wrapper de
-        # getDisplayMedia. El identificador previo está minificado y puede variar.
-        if ! grep -Eq '\.contentHint=String\([[:alnum:]_$]+\?\.contentHint\)' \
+        # getDisplayMedia. En 3.3.4 el bundle lo expresa como
+        # `Te?.contentHint&&(r.contentHint=Te.contentHint)` y deja Te en null
+        # si no hubo picker; los identificadores están minificados.
+        if ! grep -Eq '[[:alnum:]_$]+\?\.contentHint&&\([[:alnum:]_$]+\.contentHint=[[:alnum:]_$]+\.contentHint\)' \
           "$TMPDIR/equibop-asar/dist/js/renderer.js"; then
           echo "Equibop screenshare contentHint hook not found" >&2
           exit 1
         fi
         perl -0pi -e \
-          's/\.contentHint=String\(([[:alnum:]_\$]+)\?\.contentHint\)/.contentHint=String($1?.contentHint??"motion")/' \
+          's/([[:alnum:]_\$]+)\?\.contentHint&&\(([[:alnum:]_\$]+)\.contentHint=\1\.contentHint\)/($2.contentHint=$1?.contentHint??"motion")/' \
           "$TMPDIR/equibop-asar/dist/js/renderer.js"
 
         # Equibop sólo consulta una vez si venmic apareció. En PipeWire la
@@ -309,22 +311,22 @@ let
         # fallback de audio del sistema tras aceptar el portal y espera hasta
         # tres segundos por el dispositivo. El handler de arriba lo limita a
         # la aplicación elegida posteriormente si se compartió una ventana.
-        if ! grep -Fq 'async function t(){try{return(await navigator.mediaDevices.enumerateDevices()).find(({label:r})=>r==="vencord-screen-share")?.deviceId}catch{return null}}' \
+        if ! grep -Eq 'async function [[:alnum:]_$]+\(\)\{try\{return\(await navigator\.mediaDevices\.enumerateDevices\(\)\)\.find\(\(\{label:[[:alnum:]_$]+\}\)=>[[:alnum:]_$]+==="vencord-screen-share"\)\?\.deviceId\}catch\{return null\}\}' \
           "$TMPDIR/equibop-asar/dist/js/renderer.js"; then
           echo "Equibop screenshare audio device lookup not found" >&2
           exit 1
         fi
         perl -0pi -e \
-          's/async function t\(\)\{try\{return\(await navigator\.mediaDevices\.enumerateDevices\(\)\)\.find\(\(\{label:r\}\)=>r==="vencord-screen-share"\)\?\.deviceId\}catch\{return null\}\}/async function t(){for(let e=0;e<30;e++){try{let e=(await navigator.mediaDevices.enumerateDevices()).find(({label:r})=>r==="vencord-screen-share");if(e?.deviceId)return e.deviceId}catch{}await new Promise(e=>setTimeout(e,100))}return null}/' \
+          's/async function ([[:alnum:]_\$]+)\(\)\{try\{return\(await navigator\.mediaDevices\.enumerateDevices\(\)\)\.find\(\(\{label:([[:alnum:]_\$]+)\}\)=>\2==="vencord-screen-share"\)\?\.deviceId\}catch\{return null\}\}/async function $1(){for(let e=0;e<30;e++){try{let e=(await navigator.mediaDevices.enumerateDevices()).find(({label:$2})=>$2==="vencord-screen-share");if(e?.deviceId)return e.deviceId}catch{}await new Promise(e=>setTimeout(e,100))}return null}/' \
           "$TMPDIR/equibop-asar/dist/js/renderer.js"
 
-        if ! grep -Fq 'let a=await e.call(this,o),r=await t(),' \
+        if ! grep -Eq 'let [[:alnum:]_$]+=[[:alnum:]_$]+&&await [[:alnum:]_$]+\(\);' \
           "$TMPDIR/equibop-asar/dist/js/renderer.js"; then
           echo "Equibop getDisplayMedia audio hook not found" >&2
           exit 1
         fi
         perl -0pi -e \
-          's/let a=await e\.call\(this,o\),r=await t\(\),/let a=await e.call(this,o);try{await VesktopNative.virtmic.startSystem([{"application.process.binary":"equibop"},{"application.name":"Equibop"},{"application.process.binary":"discord"},{"application.process.binary":"Discord"},{"application.process.binary":"vesktop"}])}catch(e){console.error("Could not start screen share system audio",e)}let r=await t(),/' \
+          's/let ([[:alnum:]_\$]+)=([[:alnum:]_\$]+)&&await ([[:alnum:]_\$]+)\(\);/try{await VesktopNative.virtmic.startSystem([{"application.process.binary":"equibop"},{"application.name":"Equibop"},{"application.process.binary":"discord"},{"application.process.binary":"Discord"},{"application.process.binary":"vesktop"}])}catch(e){console.error("Could not start screen share system audio",e)}let $1=$2&&await $3();/' \
           "$TMPDIR/equibop-asar/dist/js/renderer.js"
 
         cat ${../../../pkgs/equibop-obs-overlay/main.js} >> "$TMPDIR/equibop-asar/dist/js/main.js"

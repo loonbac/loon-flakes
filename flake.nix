@@ -6,7 +6,7 @@
     # de este canal movil. Sin `follows`: si lo tuviera heredaria el nixpkgs
     # del sistema y volveria a la 1.x.
     nixpkgs-unstable.url = "github:NixOS/nixpkgs/nixos-unstable";
-    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
     # Citron Nextendo: input declarado pero SIN usar. Su paquete y su módulo
     # apuntan a fetchurl fijos muertos (icono y reglas udev: 404 en el rev
     # anclado, 403 de Cloudflare en el último), así que el emulador se instala

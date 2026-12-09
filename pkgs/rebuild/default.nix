@@ -57,11 +57,18 @@ let
         force="''${2:-}"
         gate_rc=0
         gate_out="$(${nixosUpdates}/bin/nixos-updates gate 2>&1)" || gate_rc=$?
-        if [ "$gate_rc" -eq 3 ] && [ "$force" != "force" ]; then
+        # 3 = faltan binarios; 2 = el gate no pudo medir (dry-run roto). Ninguno
+        # de los dos puede convertirse en una actualización a ciegas: solo
+        # ``force`` salta la comprobación, y lo hace a propósito.
+        if [ "$gate_rc" -ne 0 ] && [ "$force" != "force" ]; then
           echo "$gate_out"
           echo
-          echo "No se aplicó la actualización: hay paquetes sin binario publicado."
-          echo "Si querés forzarla igualmente: 'rebuild update force'."
+          if [ "$gate_rc" -eq 3 ]; then
+            echo "No se aplicó la actualización: hay paquetes sin binario publicado."
+            echo "Si querés forzarla igualmente: 'rebuild update force'."
+          else
+            echo "No se aplicó la actualización: el gate no pudo medir la aplicabilidad."
+          fi
           exit 1
         fi
         echo "$gate_out"

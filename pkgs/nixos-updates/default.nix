@@ -925,8 +925,17 @@ if __name__ == "__main__":
         fi
 
         echo "Midiendo qué habría que construir (dry-run)..."
-        /run/current-system/sw/bin/nixos-rebuild dry-run --flake "$WORK#$HOST" \
-          >"$WORK/dry.txt" 2>&1 || true
+        # Un dry-run fallido (evaluación rota, error de red, deriva que no
+        # resuelve) deja `dry.txt` sin el bloque "these N derivations will be
+        # built", que el analizador lee como cero construcciones y convierte en
+        # un READY falso. Si el dry-run no termina bien, la aplicabilidad queda
+        # sin medir y el gate no puede prometer nada.
+        if ! /run/current-system/sw/bin/nixos-rebuild dry-run --flake "$WORK#$HOST" \
+          >"$WORK/dry.txt" 2>&1; then
+          echo "El dry-run falló; la aplicabilidad queda sin medir." >&2
+          ${pkgs.coreutils}/bin/tail -n 5 "$WORK/dry.txt" >&2 || true
+          exit 2
+        fi
 
         gate_code=0
         ${pkgs.python3}/bin/python3 ${gateScript} analyze \
