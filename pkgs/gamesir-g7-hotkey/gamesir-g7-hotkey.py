@@ -1,13 +1,23 @@
 #!/usr/bin/env python3
 """Re-emit the GameSir G7 HE L4 paddle as F14 without grabbing the gamepad."""
 
+import glob
 import logging
+import os
 import time
 
 from evdev import InputDevice, UInput, ecodes
 
 
-DEVICE = "/dev/input/by-id/usb-3537_GameSir-G7_HE_Controller_for_Xbox-event-joystick"
+BY_ID_DIR = "/dev/input/by-id"
+EVENT_DIR = "/dev/input"
+VENDOR_GAMESIR = 0x3537
+
+# El fabricante antepone su nombre y el serial al nodo by-id y eso varía
+# entre unidades y firmwares (antes `usb-3537_...`, ahora
+# `usb-Guangzhou_Chicken_Run_..._0000EF3C...-event-joystick`). Lo estable
+# es el nombre del mando y el sufijo `-event-joystick`, así que el nodo se
+# descubre por patrón en vez de usar una ruta fija.
 
 # El paddle L4 llega como BTN_WEST (código 308) en la interfaz de gamepad.
 # R4 no emite ningún evento en este firmware, así que todavía no se puede
@@ -24,15 +34,47 @@ KEYBOARD_KEYS = list(range(ecodes.KEY_ESC, ecodes.KEY_D + 1)) + [
 ]
 
 
-def open_gamepad():
-    while True:
+def find_gamepad(by_id_dir=BY_ID_DIR, event_dir=EVENT_DIR):
+    """Devuelve el nodo event del GameSir G7 HE o None si no está."""
+    matches = sorted(glob.glob(os.path.join(by_id_dir, "*GameSir*event-joystick")))
+    if matches:
+        return matches[0]
+    # Sin by-id: el pad real es el único 3537 con ejes (el virtual
+    # gamesir-g7-extra-keys copia vendor/product pero no anuncia EV_ABS).
+    for node in sorted(glob.glob(os.path.join(event_dir, "event*"))):
         try:
-            device = InputDevice(DEVICE)
-            logging.info("listening on %s", device.path)
-            return device
-        except OSError as error:
-            logging.warning("waiting for G7 HE gamepad interface: %s", error)
-            time.sleep(2)
+            device = InputDevice(node)
+        except OSError:
+            continue
+        if device.info.vendor == VENDOR_GAMESIR and ecodes.EV_ABS in device.capabilities():
+            return node
+    return None
+
+
+# Espera máxima entre reintentos cuando el mando está ausente: con level
+# INFO (el del servicio) solo se ve la primera línea; el resto es debug.
+MAX_WAIT_DELAY = 30
+
+
+def open_gamepad():
+    delay = 2
+    announced = False
+    while True:
+        path = find_gamepad()
+        if path is not None:
+            try:
+                device = InputDevice(path)
+                logging.info("listening on %s", device.path)
+                return device
+            except OSError as error:
+                logging.warning("found %s but cannot open: %s", path, error)
+        if not announced:
+            logging.info("G7 HE gamepad not present, waiting quietly")
+            announced = True
+        else:
+            logging.debug("still waiting for G7 HE gamepad")
+        time.sleep(delay)
+        delay = min(delay * 2, MAX_WAIT_DELAY)
 
 
 def main():
@@ -64,7 +106,6 @@ def main():
                     logging.info("paddle %d -> F%d", event.code, key - ecodes.KEY_F13 + 13)
             except OSError as error:
                 logging.warning("G7 HE gamepad interface disconnected: %s", error)
-                time.sleep(1)
             finally:
                 device.close()
 

@@ -80,6 +80,11 @@ in
     description = "Launcher persistente de la sesión Niri";
     serviceConfig = resilientService // {
       ExecStart = "${loonLaunch}/bin/loon-launch";
+      # Las apps lanzadas desde el launcher heredan su stderr y journald lo
+      # etiqueta con este servicio (ej. EpicGamesLauncher spamea DEBUG de su
+      # tracing propio). loon-launch no loguea nada, así que se filtra todo
+      # lo menor a warning sin perder errores reales.
+      LogLevelMax = "warning";
     };
   };
 
