@@ -161,17 +161,17 @@
         ]
       },
       "locked": {
-        "lastModified": 1796798538,
-        "narHash": "sha256-w6gPiyFuMr5jAenrCyQN6eUYmQ14ki8pYyIY+16GSM8=",
+        "lastModified": 1796827669,
+        "narHash": "sha256-OybOAw0zwhOWU0ZdW1vRgslfVAP0Y4doGjL8Ks/0Di8=",
         "owner": "loonbac",
         "repo": "loon-launch",
-        "rev": "8780a048261008d9f2b0ff2e0d4fce93c9a73734",
+        "rev": "7433712dcee867a98e86bad4ec611344088e412a",
         "type": "github"
       },
       "original": {
         "owner": "loonbac",
         "repo": "loon-launch",
-        "rev": "8780a048261008d9f2b0ff2e0d4fce93c9a73734",
+        "rev": "7433712dcee867a98e86bad4ec611344088e412a",
         "type": "github"
       }
     },

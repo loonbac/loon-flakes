@@ -29,10 +29,11 @@
     # avanza `nix flake update loon-launch` (o `rebuild update`), nunca un rev
     # fijado a mano.
     loon-launch = {
-      # Pin al merge 8780a04 (cache.yml en verde): rev cuyo run publicó
-      # loon-launch-0.1.0 en Cachix contra nixpkgs c8885d2. Igual que port:
-      # no flotar en rama, se mueve junto con nixpkgs (mismo PR).
-      url = "github:loonbac/loon-launch/8780a048261008d9f2b0ff2e0d4fce93c9a73734";
+      # Pin al merge 7433712 (PR #35, receta verbatim, run en verde): rev cuyo
+      # run publicó loon-launch-0.1.0 en Cachix contra nixpkgs c8885d2. Igual
+      # que port: no flotar en rama, se mueve junto con nixpkgs (mismo PR) y
+      # con cada merge que toque .github/ (cambia el store path).
+      url = "github:loonbac/loon-launch/7433712dcee867a98e86bad4ec611344088e412a";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     # Helium Browser (no está en nixpkgs; navegador enfocado en privacidad basado en Chromium).
