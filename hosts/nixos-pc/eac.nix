@@ -41,6 +41,12 @@ in
 {
   boot.kernelPackages = cachyosKernelPackages;
 
+  # 26.11 infiere `hardware.deviceTree.enable` de
+  # `config.boot.kernelPackages.kernel.buildDTBs`; el kernel precompilado
+  # de CachyOS no expone ese atributo. x86_64 no usa device tree: se fija
+  # explícito en false (comportamiento efectivo anterior).
+  hardware.deviceTree.enable = false;
+
   # Reemplaza Lanzaboote por systemd-boot directo usando el binario EFI firmado
   # únicamente por la CA de CachyOS EAC.
   boot.loader.systemd-boot = {
