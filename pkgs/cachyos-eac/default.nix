@@ -92,6 +92,14 @@ let
       sbverify --cert "${signingKey}/share/cachyos-eac/cachyos-eac-ca.crt" "$out/bzImage"
 
       depmod -b "$out" "${modDirVersion}"
+
+      # 26.11 agrega los módulos con kmod/aggregator y exige `modules.cer`
+      # (certificados kmodigest concatenados). Los precompilados de CachyOS
+      # no lo traen porque firman fuera de Nix; vacío basta, nada lo consume
+      # salvo ese merge. Sin él, el agregador falla con `cp: cannot stat`.
+      if [ ! -e "$out/lib/modules/${modDirVersion}/modules.cer" ]; then
+        touch "$out/lib/modules/${modDirVersion}/modules.cer"
+      fi
     '';
 
     passthru = {
@@ -141,6 +149,16 @@ let
       tar --zstd -xf "$src" -C "$TMPDIR" usr/lib/modules/${modDirVersion}/extramodules
       cp -a "$TMPDIR/usr/lib/modules/${modDirVersion}/extramodules" \
         "$out/lib/modules/${modDirVersion}/extramodules"
+
+      # 26.11 agrega los módulos con kmod/aggregator y exige un `.ko.cer`
+      # por módulo externo. CachyOS firma fuera de Nix y no los trae;
+      # vacíos bastan (el estado 26.05 contenía exactamente eso).
+      for ko in "$out/lib/modules/${modDirVersion}/extramodules"/*.ko*; do
+        [ -e "$ko" ] || continue
+        case "$ko" in *.cer) continue;; esac
+        cer="''${ko%.ko*}.ko.cer"
+        [ -e "$cer" ] || touch "$cer"
+      done
     '';
   };
 
