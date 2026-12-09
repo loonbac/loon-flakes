@@ -97,6 +97,10 @@ let
     passthru = {
       inherit modDirVersion;
       version = kernelVersion;
+      # 26.11 deriva `system.boot.loader.kernelFile` de
+      # `config.boot.kernelPackages.kernel.target`; el binario precompilado
+      # se instala como `$out/bzImage` (nombre estándar en x86_64-linux).
+      target = "bzImage";
       kernelOlder = lib.versionOlder kernelVersion;
       kernelAtLeast = lib.versionAtLeast kernelVersion;
       commonMakeFlags = [ ];
