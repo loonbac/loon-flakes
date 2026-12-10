@@ -85,7 +85,7 @@ exactos y las trampas aprendidas en el camino.
     ├── programs/              # 19 módulos: fish, ghostty, rust, gtk, hyprlock, nautilus, swaync,
     │                          #   quickshell, yazi, wine, virtualbox, waydroid,
     │                          #   veadotube-mini, equibop, gentle-ai, obs-studio, obs-pwvideo,
-    │                          #   pi-ssh-clipboard, pear-desktop (Pear + sink virtual pear_twitch)
+    │                          #   pi-ssh-clipboard, ytm-rs (cliente nativo de YouTube Music)
     ├── wayland/
     │   ├── niri/              # compositor: config.kdl + session-services.nix (unidades sesión)
     │   └── dms-greeter/       # greeter DankMaterialShell

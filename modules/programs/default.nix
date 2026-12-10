@@ -21,7 +21,7 @@
     ./gentle-ai
     ./pi-ssh-clipboard
     ./veadotube-mini
-    ./pear-desktop
+    ./ytm-rs
     ./xbox-bt-remap
     ./lichii-pad-profile
   ];

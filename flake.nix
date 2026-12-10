@@ -200,6 +200,10 @@
         # Reexportado desde su flake: mantiene `nix build .#loon-launch` y la
         # cache binaria de CI apuntando a la derivacion real.
         loon-launch = loonLaunch;
+        # Cliente nativo de YouTube Music: launcher estable que descarga la
+        # portable oficial al home en el primer arranque (sustituye a Pear
+        # Desktop). Ver pkgs/ytm-rs.
+        ytm-rs = pkgs.callPackage ./pkgs/ytm-rs { };
         niri-cycle = pkgs.callPackage ./pkgs/niri-cycle { };
         accent-wallpaper = pkgs.callPackage ./pkgs/accent-wallpaper { };
         mpvpaper-wallpaper = pkgs.callPackage ./pkgs/mpvpaper-wallpaper {

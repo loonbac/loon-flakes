@@ -566,8 +566,8 @@ No se crean ni se añaden a una escena automáticamente: usa
 ### Restauración limpia del streaming en `nixos-pc`
 
 El flake reconstruye OBS y sus plugins (`obs-pwvideo`, Audio Monitor, captura
-de audio PipeWire y captura de ventanas Niri), NVENC, Veadotube Mini, Pear
-Desktop con `pear_twitch`, el TTS con su modelo GLaDOS, el chat y alertas
+de audio PipeWire y captura de ventanas Niri), NVENC, Veadotube Mini, ytm-rs
+(cliente nativo de YouTube Music), el TTS con su modelo GLaDOS, el chat y alertas
 locales de TikTok, los overlays locales y los parches de Equibop. No se deben
 copiar plugins manualmente a `~/.config` ni `~/.local/share`.
 
@@ -585,9 +585,8 @@ cuentas después de formatear, conservar de forma privada:
   `sha256-JHgC9nhMTr76zavmj8kzmdTyOwWFdSJ1lEpx26yAnrA=`. Itch.io usa enlaces
   temporales y Nix no puede descargar legalmente ese archivo por sí solo.
 
-Las sesiones de Equibop y Pear pueden iniciarse nuevamente; si se desea evitar
-el login, sus directorios privados son `~/.config/equibop` y
-`~/.config/YouTube Music`. Los WAV del TTS y el estado del overlay viven en
+La sesión de Equibop puede iniciarse nuevamente; si se desea evitar
+el login, su directorio privado es `~/.config/equibop`. Los WAV del TTS y el estado del overlay viven en
 `XDG_RUNTIME_DIR`, son efímeros y nunca deben respaldarse.
 
 ### Citron Nextendo
@@ -859,7 +858,7 @@ acepta `PLAYWRIGHT_MODULE` con la ruta de una instalación de Playwright para pr
 
 En Linux, el paquete también asigna a los flujos de sonido la identidad
 `Equibop` en PulseAudio/PipeWire y mantiene `AudioService` dentro del proceso.
-Esto evita que OBS y los mezcladores lo agrupen con Pear Desktop u otras
+Esto evita que OBS y los mezcladores lo agrupen con otras
 aplicaciones Electron bajo el nombre genérico `electron`/`Chromium`.
 
 El overlay local de voz para OBS escucha únicamente en loopback. La vista
