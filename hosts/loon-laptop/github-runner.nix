@@ -16,7 +16,7 @@
 # Sin `ephemeral`: un solo runner persistente, no efímero por job.
 # El servicio corre con el usuario dinámico del módulo (no como loonbac),
 # así el código de un workflow no tiene acceso al home del usuario.
-{ config, pkgs, ... }:
+{ config, lib, pkgs, ... }:
 
 {
   services.github-runners.mdm-estudiante = {
@@ -36,7 +36,7 @@
     # en la primera activación, 2026-12-11) dejaría el runner muerto en
     # silencio hasta un restart manual. Con on-failure se reintenta solo:
     # el alta ya está guardada en el estado y no se repite si nada cambió.
-    serviceOverrides.Restart = "on-failure";
+    serviceOverrides.Restart = lib.mkForce "on-failure";
     serviceOverrides.RestartSec = "30s";
   };
 }
