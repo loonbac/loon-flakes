@@ -10,7 +10,7 @@
 # cada agente que se acuerde: el sistema barre solo, una vez por semana.
 #
 # Solo borra cosas regenerables y solo cuando están muertas o viejas:
-#  - entradas centrales cuyo workspace (.workspace-path) ya no existe
+#  - entradas centrales (con .workspace-path) cuyo workspace ya no existe
 #  - entradas centrales sin un archivo modificado en 45 días
 #  - target/ locales en ~/Proyectos sin actividad en 14 días (y nunca
 #    mientras hay un cargo/rustc corriendo)
@@ -41,6 +41,12 @@ let
       conteo=0
       for d in /var/cache/rust-target/*/; do
         [ -d "$d" ] || continue
+        # Sin .workspace-path no es una entrada del wrapper (p. ej. un
+        # CARGO_TARGET_DIR=/var/cache/rust-target literal que dejo
+        # release/ y wasm32-unknown-unknown/ en la raiz): nunca se toca.
+        if [ ! -f "$d/.workspace-path" ]; then
+          echo "sin .workspace-path, se saltea: $d"; continue
+        fi
         wp=$(cat "$d/.workspace-path" 2>/dev/null || true)
         if [ -z "$wp" ] || [ ! -d "$wp" ]; then
           echo "entrada muerta: $d (workspace: $wp)"
