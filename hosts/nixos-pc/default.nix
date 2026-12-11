@@ -14,6 +14,7 @@
     ./sunshine.nix
     ./cross-toolchain.nix
     ./kalamar-toolchain.nix
+    ./cargo-sweep.nix
     ./cloudflared.nix
     ./creator.nix
     ./mdm-respaldo.nix
