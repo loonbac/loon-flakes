@@ -696,6 +696,18 @@ y `cert` (solo claves), leído de `modules/services/openssh/ssh-auth-mode`.
   `"${CARGO_TARGET_DIR:-target}/release/<bin>"` o preguntar la ruta con
   `cargo metadata --format-version 1 | jq -r .target_directory`. Los Dockerfiles
   no se ven afectados: construyen con su propio filesystem y entorno.
+- **Un `target/` dentro del repo es una fuga del wrapper**: el wrapper solo
+  intercepta al `cargo` del sistema; lo saltan los shells `nix develop`
+  (traen su propio cargo), rust-analyzer/Tauri lanzados desde el IDE y
+  `~/.cargo/bin/cargo` (rustup) invocado por ruta. El 2026-12-11 había
+  134G en 18 repos así. Barrido: todo `target/` bajo `~/Proyectos` es
+  artefacto regenerable (la caché central cubre esos workspaces) y se
+  borra; igual las entradas de `/var/cache/rust-target` cuyo
+  `.workspace-path` ya no existe (worktrees/clones borrados, `/tmp` de
+  verificaciones: ese día eran 290 entradas, ~129 GiB). El registro de
+  crates (`~/.cargo/registry`, ~3G) ya es compartido entre proyectos:
+  el espacio lo ocupan los artefactos compilados, no las descargas, así
+  que esto no se arregla moviendo fuentes de disco.
 - **`rust-toolchain.toml` es inerte sin rustup**: los proyectos piden
   `channel = "1.95.0"` y el cargo de nixpkgs es 1.95.0, así que hoy coinciden.
   Si un proyecto pide otra versión, cargo no la respeta: el toolchain se cambia
