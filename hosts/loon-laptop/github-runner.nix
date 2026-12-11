@@ -32,5 +32,11 @@
     # no hereda el del home): node para los runtimes de actions y pnpm
     # para el stack del repo.
     extraPackages = [ pkgs.nodejs pkgs.pnpm ];
+    # El módulo trae Restart=no: una carrera de DNS/red al arrancar (pasó
+    # en la primera activación, 2026-12-11) dejaría el runner muerto en
+    # silencio hasta un restart manual. Con on-failure se reintenta solo:
+    # el alta ya está guardada en el estado y no se repite si nada cambió.
+    serviceOverrides.Restart = "on-failure";
+    serviceOverrides.RestartSec = "30s";
   };
 }
