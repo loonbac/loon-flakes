@@ -270,10 +270,13 @@
 
       nixosConfigurations = {
         "loon-laptop" = mkHost "loon-laptop" [ ];
+        # Sin lanzaboote: hosts/nixos-pc/eac.nix lo reemplaza por
+        # systemd-boot directo con el binario firmado por la CA de CachyOS.
+        # Importarlo dejaba UKIs huérfanas en la ESP (generaciones viejas
+        # listadas como entradas fantasma junto al kernel EAC).
         "nixos-pc" = mkHost "nixos-pc" [
           citron-nextendo.nixosModules.default
           nix-flatpak.nixosModules.nix-flatpak
-          lanzaboote.nixosModules.lanzaboote
         ];
         # Para tu propia máquina: copia `hosts/ejemplo/` a `hosts/<tu-host>/`,
         # genera su hardware-configuration y declara aquí una línea igual que
