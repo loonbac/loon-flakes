@@ -28,10 +28,13 @@
     # Re-registra si ya existe un runner con este nombre (p. ej. tras
     # borrar el estado), en vez de fallar el alta.
     replace = true;
-    # Toolchain web mínimo en el PATH del servicio (el usuario dinámico
-    # no hereda el del home): node para los runtimes de actions y pnpm
-    # para el stack del repo.
-    extraPackages = [ pkgs.nodejs pkgs.pnpm ];
+    # Toolchain mínimo en el PATH del servicio (el usuario dinámico no
+    # hereda el del home): node para los runtimes de actions, pnpm para
+    # el stack del repo, openssh (ssh-keygen) para verificar la atestación
+    # de ci-local y curl para los instaladores tipo rustup (curl|sh).
+    # Sin ellos el job en el runner fallaba en el paso de atestación
+    # ("signature does not verify") y con exit 127 en el respaldo.
+    extraPackages = [ pkgs.nodejs pkgs.pnpm pkgs.openssh pkgs.curl ];
     # El módulo trae Restart=no: una carrera de DNS/red al arrancar (pasó
     # en la primera activación, 2026-12-11) dejaría el runner muerto en
     # silencio hasta un restart manual. Con on-failure se reintenta solo:
