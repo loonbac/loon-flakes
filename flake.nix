@@ -45,12 +45,11 @@
       url = "github:iosmanthus/code-insiders-flake";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    # Antigravity CLI (`agy`) — no está en nixpkgs; flake que empaqueta
-    # la app y el CLI de Google Antigravity, actualizado 3x/semana por su CI.
-    # NOTE: the lock is pinned ahead of upstream master to commit
-    # c13178b65c7d91e45e8b294158a5a7f7e9c45f41 (unmerged PR jacopone/antigravity-nix#171),
-    # which ships CLI 1.5.23 — Pi's antigravity-acp provider requires >= 1.5.23.
-    # Revert with `nix flake update antigravity-nix` once PR #171 merges upstream.
+    # Antigravity (IDE + CLI `agy`) — flake que empaqueta ambos, actualizado
+    # 3x/semana por su CI. El lock sigue upstream master; para avanzar:
+    # `nix flake update antigravity-nix` (input nombrado, no mueve nixpkgs).
+    # El IDE llega sin FHS (`google-antigravity-ide-no-fhs`); en nixpkgs va
+    # semanas atrás (2.9.0 frente a 2.10.0 upstream el 2026-12-12).
     antigravity-nix = {
       url = "github:jacopone/antigravity-nix";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -163,6 +162,7 @@
           helium-browser = helium-browser.packages.${system}.default;
           vscode-insiders = vscode-insiders;
           antigravity-cli = antigravity-nix.packages.${system}.google-antigravity-cli;
+          antigravity-ide = antigravity-nix.packages.${system}.google-antigravity-ide-no-fhs;
           inherit citron-nextendo;
           # PORT llega como paquete ya resuelto: el modulo no debe conocer
           # inputs del flake ni llamar a getFlake, que exigiria --impure.
