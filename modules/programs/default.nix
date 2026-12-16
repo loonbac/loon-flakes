@@ -12,6 +12,7 @@
     ./swaync
     ./equibop
     ./luciole
+    ./aurora
     ./yazi
     ./wine
     ./gtk
