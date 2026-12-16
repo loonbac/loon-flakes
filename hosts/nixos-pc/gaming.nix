@@ -76,6 +76,11 @@ in
     # PokeMMO necesita poder seleccionar ROMs y otros archivos guardados en
     # cualquier carpeta del usuario.
     overrides."com.pokemmo.PokeMMO".Context.filesystems = [ "home" ];
+
+    # OneClient muestra el mini-reproductor con los MPRIS del bus de sesión
+    # (navegador, spotify, etc.). El sandbox de Flatpak no ve esos nombres sin
+    # permiso de hablar con org.mpris.MediaPlayer2.*.
+    overrides."org.polyfrost.OneClient".Context."talk-name" = [ "org.mpris.MediaPlayer2.*" ];
   };
 
   # Sober suele publicar el audio del juego a volumen completo. Dale un
