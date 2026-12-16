@@ -2,7 +2,7 @@
   description = "Configuración modular multi-host de NixOS — loon-flakes";
 
   inputs = {
-    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
     # Citron Nextendo: empaqueta los AppImages Linux oficiales en URLs
     # inmutables y expone un módulo NixOS reutilizable; no recompila Citron.
     citron-nextendo = {
@@ -16,7 +16,11 @@
     # local sucia impide que Nix escriba el flake.lock y congela TODAS las
     # actualizaciones del sistema.
     port = {
-      url = "github:loonbac/port";
+      # Pin al merge 042efea (limpieza CI fast-ci, PRs #34-36, run en verde):
+      # rev cuyo run publicó port-0.1.15 en Cachix contra nixpkgs c8885d2.
+      # La fuente Nix ya excluye workflows/docs, así que tocar el CI ya no
+      # mueve el path; igual no flotar en rama.
+      url = "github:loonbac/port/042efea79327f74d9ead6bed6a9612428865ba66";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     # loon-launch: app launcher Rust/GTK4 (Super+Space, Super+B). Vive en su
@@ -24,7 +28,11 @@
     # avanza `nix flake update loon-launch` (o `rebuild update`), nunca un rev
     # fijado a mano.
     loon-launch = {
-      url = "github:loonbac/loon-launch";
+      # Pin al merge 7433712 (PR #35, receta verbatim, run en verde): rev cuyo
+      # run publicó loon-launch-0.1.0 en Cachix contra nixpkgs c8885d2. Igual
+      # que port: no flotar en rama, se mueve junto con nixpkgs (mismo PR) y
+      # con cada merge que toque .github/ (cambia el store path).
+      url = "github:loonbac/loon-launch/7433712dcee867a98e86bad4ec611344088e412a";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     # Helium Browser (no está en nixpkgs; navegador enfocado en privacidad basado en Chromium).
@@ -37,12 +45,11 @@
       url = "github:iosmanthus/code-insiders-flake";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    # Antigravity CLI (`agy`) — no está en nixpkgs; flake que empaqueta
-    # la app y el CLI de Google Antigravity, actualizado 3x/semana por su CI.
-    # NOTE: the lock is pinned ahead of upstream master to commit
-    # c13178b65c7d91e45e8b294158a5a7f7e9c45f41 (unmerged PR jacopone/antigravity-nix#171),
-    # which ships CLI 1.5.23 — Pi's antigravity-acp provider requires >= 1.5.23.
-    # Revert with `nix flake update antigravity-nix` once PR #171 merges upstream.
+    # Antigravity (IDE + CLI `agy`) — flake que empaqueta ambos, actualizado
+    # 3x/semana por su CI. El lock sigue upstream master; para avanzar:
+    # `nix flake update antigravity-nix` (input nombrado, no mueve nixpkgs).
+    # El IDE llega sin FHS (`google-antigravity-ide-no-fhs`); en nixpkgs va
+    # semanas atrás (2.9.0 frente a 2.10.0 upstream el 2026-12-12).
     antigravity-nix = {
       url = "github:jacopone/antigravity-nix";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -155,6 +162,7 @@
           helium-browser = helium-browser.packages.${system}.default;
           vscode-insiders = vscode-insiders;
           antigravity-cli = antigravity-nix.packages.${system}.google-antigravity-cli;
+          antigravity-ide = antigravity-nix.packages.${system}.google-antigravity-ide-no-fhs;
           inherit citron-nextendo;
           # PORT llega como paquete ya resuelto: el modulo no debe conocer
           # inputs del flake ni llamar a getFlake, que exigiria --impure.
@@ -241,6 +249,8 @@
         # Explorador de archivos nativo de Wayland, C++23/Meson (no está en nixpkgs).
         # Se publica en la caché binaria: ninguna máquina lo compila en local.
         luciole = pkgs.callPackage ./pkgs/luciole { };
+        # Aurora: cliente de Steam nativo en Rust (sustituye a programs.steam en nixos-pc).
+        aurora = pkgsUnfree.callPackage ./pkgs/aurora { };
       };
 
       overlays = {
@@ -262,10 +272,13 @@
 
       nixosConfigurations = {
         "loon-laptop" = mkHost "loon-laptop" [ ];
+        # Sin lanzaboote: hosts/nixos-pc/eac.nix lo reemplaza por
+        # systemd-boot directo con el binario firmado por la CA de CachyOS.
+        # Importarlo dejaba UKIs huérfanas en la ESP (generaciones viejas
+        # listadas como entradas fantasma junto al kernel EAC).
         "nixos-pc" = mkHost "nixos-pc" [
           citron-nextendo.nixosModules.default
           nix-flatpak.nixosModules.nix-flatpak
-          lanzaboote.nixosModules.lanzaboote
         ];
         # Para tu propia máquina: copia `hosts/ejemplo/` a `hosts/<tu-host>/`,
         # genera su hardware-configuration y declara aquí una línea igual que

@@ -48,7 +48,7 @@ THIRD_PARTY = [
     r"newtab-dashboard", r"^gentle-", r"^engram", r"^pi-", r"^pi$", r"cline",
     r"better-claude", r"^helium", r"code-insiders", r"vscode",
     r"equibop", r"pear-desktop", r"cargo-target-cache", r"anydesk",
-    r"google-chrome", r"^port-", r"lanzaboote", r"lzbt", r"^steam",
+    r"google-chrome", r"^port-", r"lanzaboote", r"lzbt", r"^steam", r"^aurora",
     r"win11osx-cursor", r"mpv-with-scripts", r"heroic",
     r"^mpvpaper",
 ]

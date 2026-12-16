@@ -215,6 +215,20 @@ window-rule {
     border { off; }
 }
 
+// Aurora (app-id SteamInRust): todas sus ventanas nacen flotantes y enfocadas
+// sobre el workspace actual (la splash de "Iniciando sesión", amigos,
+// propiedades de juego, popup de lanzamiento, overlay del timer, editor de
+// mandos). Al pasar a la biblioteca, Aurora pide Maximized(true); niri
+// des-flota una ventana flotante maximizada, así que la biblioteca ocupa su
+// propio espacio como una app normal.
+window-rule {
+    match app-id=r#"^SteamInRust$"#
+
+    open-floating true
+    open-maximized false
+    open-focused true
+}
+
 // ghostty: transparencia real a nivel de compositor (opacity afecta toda
 // la ventana, no solo el fondo — el background-opacity de ghostty no produce
 // transparencia real en niri).

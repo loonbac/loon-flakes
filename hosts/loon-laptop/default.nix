@@ -9,6 +9,7 @@
 
 {
   imports = [
+    ./github-runner.nix
     ./hardware-configuration.nix
     ./platform.nix
     ./power.nix
