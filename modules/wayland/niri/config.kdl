@@ -215,6 +215,22 @@ window-rule {
     border { off; }
 }
 
+// Aurora (app-id SteamInRust): la ventana principal es la única con título
+// "Aurora". Las ventanas auxiliares (amigos, propiedades de juego, popup de
+// lanzamiento, overlay del timer y editor de mandos) comparten app-id y un
+// título distinto: abren flotantes sobre el workspace actual, sin robar una
+// columna nueva ni saltar a otro workspace.
+// La ventana principal (título "Aurora") sigue con la regla genérica; solo
+// las auxiliares se excluyen para flotar.
+window-rule {
+    match app-id=r#"^SteamInRust$"#
+    exclude title=r#"^Aurora$"#
+
+    open-floating true
+    open-maximized false
+    open-focused true
+}
+
 // ghostty: transparencia real a nivel de compositor (opacity afecta toda
 // la ventana, no solo el fondo — el background-opacity de ghostty no produce
 // transparencia real en niri).
