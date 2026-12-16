@@ -215,16 +215,14 @@ window-rule {
     border { off; }
 }
 
-// Aurora (app-id SteamInRust): la ventana principal es la única con título
-// "Aurora". Las ventanas auxiliares (amigos, propiedades de juego, popup de
-// lanzamiento, overlay del timer y editor de mandos) comparten app-id y un
-// título distinto: abren flotantes sobre el workspace actual, sin robar una
-// columna nueva ni saltar a otro workspace.
-// La ventana principal (título "Aurora") sigue con la regla genérica; solo
-// las auxiliares se excluyen para flotar.
+// Aurora (app-id SteamInRust): todas sus ventanas nacen flotantes y enfocadas
+// sobre el workspace actual (la splash de "Iniciando sesión", amigos,
+// propiedades de juego, popup de lanzamiento, overlay del timer, editor de
+// mandos). Al pasar a la biblioteca, Aurora pide Maximized(true); niri
+// des-flota una ventana flotante maximizada, así que la biblioteca ocupa su
+// propio espacio como una app normal.
 window-rule {
     match app-id=r#"^SteamInRust$"#
-    exclude title=r#"^Aurora$"#
 
     open-floating true
     open-maximized false
