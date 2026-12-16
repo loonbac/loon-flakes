@@ -19,8 +19,13 @@ let
 in
 {
   programs.gamemode.enable = true;
-  # Steam normal de nixpkgs, sin Millennium/SLSsteam/Accela ni temas custom.
-  programs.steam.enable = true;
+  # Aurora sustituye al cliente Steam. Su motor de Valve (steamclient/Proton)
+  # se provee de forma privada; no se instala el cliente `steam`.
+  programs.aurora.enable = true;
+  # Lo que aportaba programs.steam.enable y Aurora necesita para Proton/mandos:
+  hardware.graphics.enable32Bit = true;
+  services.pipewire.alsa.support32Bit = true;
+  hardware.steam-hardware.enable = true;
   programs.citron-nextendo = {
     enable = true;
     # El Ryzen 7 5700X soporta el baseline x86-64-v3 de la build optimizada.
