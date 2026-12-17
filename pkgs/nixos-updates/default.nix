@@ -471,12 +471,16 @@ def record_applicability(cache_dir, code):
 def pending_count(cache_dir):
     """Versiones que se pueden anunciar.
 
-    Si el gate ya midió y no deja aplicar ninguna, no hay nada pendiente: la
-    barra y el banner se comportan como "al día" y el detalle de qué falta
-    queda en el tooltip y en el resumen.
+    Si el gate ya midió y no deja aplicar ninguna, no hay nada pendiente de
+    nixpkgs: la barra y el banner se comportan como "al día" y el detalle de
+    qué falta queda en el tooltip y en el resumen. Las apps locales (Aurora,
+    ...) no dependen de los binarios de NixOS y se cuentan siempre.
     """
     count = read_int(cache_dir / "count")
-    return 0 if read_text(cache_dir / "applicable") == "0" else count
+    apps = read_int(cache_dir / "apps-count")
+    if read_text(cache_dir / "applicable") == "0":
+        return apps
+    return count
 
 def bar_status(cache_dir):
     state = read_text(cache_dir / "state", "unknown")
@@ -546,8 +550,17 @@ def main():
         updates, added, removed = compare_manifests(
             Path(sys.argv[2]), Path(sys.argv[3])
         )
-        
-        count = len(updates)
+
+        # Apps locales (las que empaquetamos a mano) se comprueban aparte y se
+        # guardan en apps.txt: el resumen las mezcla en la misma lista.
+        app_updates = []
+        apps_file = cache_dir / "apps-updates.txt"
+        if apps_file.exists():
+            for line in apps_file.read_text().splitlines():
+                if " → " in line:
+                    app_updates.append(line.strip())
+
+        count = len(updates) + len(app_updates)
         atomic_write(count_file, str(count) + "\n")
 
         lines = []
@@ -557,6 +570,8 @@ def main():
         if count > 0:
             for name, old_v, new_v in updates:
                 lines.append("%-16s %-10s → %s" % (name, old_v, new_v))
+            for line in app_updates:
+                lines.append(line)
             lines.append("\n" + format_count(count))
             lines.append("\nEjecuta 'rebuild update' para aplicar.")
         else:
@@ -571,9 +586,59 @@ def main():
             for name, version in removed:
                 lines.append("- %-16s %s" % (name, version))
 
+        # Conservar la línea "Estado: ..." que record_applicability escribió en
+        # el resumen anterior: la re-medición la reemplaza, y el atajo de "sin
+        # cambios" (que no re-mide si ya era aplicable) la mantiene.
+        previous_status = ""
+        if summary_file.exists():
+            for line in summary_file.read_text().splitlines():
+                if line.startswith(STATUS_PREFIX):
+                    previous_status = line
+                    break
         summary_content = "\n".join(lines) + "\n"
+        if previous_status:
+            summary_content += previous_status + "\n"
         atomic_write(summary_file, summary_content)
         print("Parsed %d updates." % count)
+
+    elif mode == "apps-aurora":
+        # Comprueba la última release estable de Aurora en GitHub y la compara
+        # con la versión escrita en el repo. Sin red, no rompe nada.
+        listed = sys.argv[2] if len(sys.argv) > 2 else ""
+        current = sys.argv[3] if len(sys.argv) > 3 else ""
+        latest = ""
+        try:
+            import urllib.request
+            req = urllib.request.Request(
+                "https://api.github.com/repos/mollie2999/Aurora/releases?per_page=20",
+                headers={"Accept": "application/vnd.github+json", "User-Agent": "nixos-updates"},
+            )
+            with urllib.request.urlopen(req, timeout=15) as resp:
+                data = json.loads(resp.read().decode())
+            releases = [r for r in data if not r.get("prerelease") and not r.get("draft")]
+            if releases:
+                latest = str(releases[0].get("tag_name", "")).lstrip("v")
+        except Exception as exc:
+            print("apps-aurora: sin respuesta (%s)" % exc, file=sys.stderr)
+        atomic_write(cache_dir / "apps-aurora", (latest or "") + "\n")
+        apps_file = cache_dir / "apps-updates.txt"
+        entries = [l for l in read_text(apps_file).splitlines() if not l.startswith("Aurora ")]
+        if latest and current and latest != current:
+            entries.append("%-16s %-10s → %s" % ("Aurora", current, latest))
+            print("AURORA %s -> %s" % (current, latest))
+        elif latest and current:
+            print("AURORA al dia (%s)" % current)
+        # Guion bajo para que las apps locales no se confundan con paquetes de nixpkgs;
+        # la línea visible es la misma que en el resumen.
+        if entries:
+            atomic_write(apps_file, "\n".join(entries) + "\n")
+            atomic_write(cache_dir / "apps-count", str(len(entries)) + "\n")
+        else:
+            try:
+                apps_file.unlink()
+            except FileNotFoundError:
+                pass
+            atomic_write(cache_dir / "apps-count", "0\n")
 
     elif mode == "applicability":
         record_applicability(cache_dir, sys.argv[2] if len(sys.argv) > 2 else "")
@@ -847,6 +912,13 @@ if __name__ == "__main__":
           finish_error "No se pudo calcular la huella de la configuración."
         candidate_fingerprint="$base_tree $candidate_tree $HOST"
 
+        # Apps locales: se comprueban siempre, aunque la config no cambie, para
+        # que una versión nueva de Aurora aparezca sin esperar a un cambio.
+        echo -e "\033[35m󰊠\033[0m Comprobando apps locales (Aurora)..."
+        CURRENT_STEP="comprobación de apps locales (Aurora)"
+        aurora_local="$(${pkgs.nix}/bin/nix eval --raw "$FLAKE_CACHE#packages.x86_64-linux.aurora.version" 2>> "$RUN_LOG" || true)"
+        ${pkgs.python3}/bin/python3 ${pythonScript} apps-aurora "$CACHE_DIR/summary.txt" "$aurora_local" >> "$RUN_LOG" 2>&1 || true
+
         # Si ambos árboles son idénticos a los del último éxito, no es
         # necesario volver a evaluar sus listas de paquetes.
         if [ -f "$CACHE_DIR/fingerprint" ] \
@@ -854,6 +926,11 @@ if __name__ == "__main__":
           && [ -f "$CACHE_DIR/summary.txt" ] \
           && [ "$(< "$CACHE_DIR/fingerprint")" = "$candidate_fingerprint" ]; then
           echo "Sin cambios desde la última comprobación." >> "$RUN_LOG"
+          # El resumen se regenera con las apps locales recién consultadas.
+          if [ -f "$CANDIDATE_MANIFEST" ] && [ -f "$BASE_MANIFEST" ]; then
+            ${pkgs.python3}/bin/python3 ${pythonScript} compare \
+              "$BASE_MANIFEST" "$CANDIDATE_MANIFEST" >> "$RUN_LOG" 2>&1 || true
+          fi
           # Se vuelve a medir mientras el veredicto guardado no sea "aplicable":
           # con el mismo fingerprint un 0 antiguo no se revisaría nunca y la
           # actualización seguiría saliendo como no aplicable aun después de que
