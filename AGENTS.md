@@ -545,20 +545,19 @@ y `cert` (solo claves), leído de `modules/services/openssh/ssh-auth-mode`.
   al modelo: las llama la tool `codemode` desde un script.
 - **`-builtin:codemode` es del usuario, no del repo**: gentle-pi sustituye el codemode
   builtin por su renderer compacto y, si el usuario acepta el prompt una vez, escribe esa
-  entrada para silenciar el aviso de Pi. El repo la deja en paz a propósito:
-  `retiredPiExtensions` retira `-builtin:mcp` y la extensión del forcer retirado, pero
-  nunca la de codemode: filtrarla la revierte en cada activación y gentle-pi vuelve a
+  entrada para silenciar el aviso de Pi. El repo la deja en paz a propósito: filtrar
+  entradas de `extensions` la revertiría en cada activación y gentle-pi volvería a
   preguntar. Codemode funciona igual (lo aporta gentle-pi).
 - **Ficheros**: el único config de usuario que Pi lee es `~/.pi/agent/mcp.json`. `mcp-adapter.json`, `mcp-cache.json` y `mcp-project-approvals.json` eran del
-  adaptador: la activación los mueve a `backups/nix-gentle-ai/<fecha>/pi-mcp-adapter/`.
+  adaptador: la activación los borra.
 - **`engram` no se declara** en `mcpServers`: la extensión gentle-engram registra los `mem_*`
   nativos por HTTP y su README pide quitar esa clave para evitar doble escritura. Queda `lida`.
 - **Configs de proyecto**: Pi lee `.pi/mcp.json`, no `.mcp.json` (eso lo leía el adaptador).
   Un `.mcp.json` existente se **copia** a `.pi/mcp.json` para no romper otros clientes.
-- **Retirar entradas ya escritas**: `mergeSettings` solo une listas, así que una entrada que
-  deja de declararse se filtra con `retiredPiExtensions` (o `retiredPiPackageNames` para
-  paquetes). Sin ese filtro sobrevive en `settings.json` y el built-in sigue apagado. Retirar
-  es para entradas que el repo declaró y ya no quiere, no para las que el usuario eligió.
+- **Retirar paquetes**: al quitar un paquete de Pi (como `pi-gpt-fast-mode-shared`,
+  `pi-antigravity`, `pi-mcp-adapter`, `mistral-pi`) no hay listas de retiro ni backups: se
+  borra del repo y se limpia a mano su entrada en `settings.json`/`settings.packages` y su
+  copia en `node_modules`. `mergeSettings` ya no filtra nombres retirados.
 - **Verificar**: `pi mcp list` (conecta y muestra exposure/tools) y que `settings.json` no
   conserve `-builtin:mcp`; `-builtin:codemode` sí puede estar ahí.
 - **MCP `flow-mcp`** (reemplaza al retirado `google-flow` Node): automatiza `flow.google.com`
