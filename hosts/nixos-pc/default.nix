@@ -25,6 +25,7 @@
   # Identidad del usuario principal (loon.username/fullName ya no tienen
   # defaults personales en el módulo compartido).
   loon.username = "loonbac";
+  loon.sshHosts = [ "192.168.0.2" "192.168.0.10" "100.81.168.104" "100.73.247.39" "loon-laptop" "nixos-pc" ];
   loon.fullName = "Joshua Rosales";
   # Catálogo personal de Pi (providers, jueces, MCP) leído de
   # ~/.config/loon/pi-personal.json (fuera de git).

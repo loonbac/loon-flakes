@@ -1,7 +1,8 @@
-{ pkgs, ... }:
+{ config, lib, pkgs, ... }:
 
 let
   bridge = pkgs.callPackage ../../../pkgs/pi-ssh-clipboard { };
+  hosts = config.loon.sshHosts;
 in
 {
   environment.systemPackages = [ bridge ];
@@ -10,7 +11,7 @@ in
   # xclip-compatible shim used by Pi can therefore read an image only while
   # this exact SSH connection is alive.
   programs.ssh.extraConfig = ''
-    Host 192.168.0.2 192.168.0.10 100.81.168.104 100.73.247.39 loon-laptop nixos-pc
+    Host ${lib.concatStringsSep " " hosts}
       RemoteForward /run/user/1000/pi-ssh-clipboard.sock /run/user/1000/pi-clipboard-source.sock
       StreamLocalBindMask 0177
       StreamLocalBindUnlink yes

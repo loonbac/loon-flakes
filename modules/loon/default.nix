@@ -45,6 +45,13 @@
     '';
   };
 
+  options.loon.sshHosts = lib.mkOption {
+    type = lib.types.listOf lib.types.str;
+    default = [ ];
+    example = [ "100.81.168.104" "100.73.247.39" ];
+    description = "Alias y direcciones de los hosts a los que se reenvía el socket del portapapeles de Pi por SSH.";
+  };
+
   options.loon.fullName = lib.mkOption {
     type = lib.types.str;
     default = "Tu Nombre";

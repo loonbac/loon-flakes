@@ -40,6 +40,7 @@ let
       '';
 in
 {
+  loon.programs.obs-studio.enable = true;
   programs.veadotube-mini.enable = true;
   programs.obs-pwvideo.enable = true;
 

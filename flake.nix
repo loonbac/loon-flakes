@@ -97,16 +97,8 @@
       loonLaunch = loon-launch.packages.${system}.default;
 
       veadotubeMiniPackage = pkgsUnfree.callPackage ./pkgs/veadotube-mini { };
-      veadotubeMiniOverlay = final: _prev: {
-        veadotube-mini = final.callPackage ./pkgs/veadotube-mini { };
-      };
-      veadotubeMiniModule = ./modules/programs/veadotube-mini;
 
       obsPwvideoPackage = pkgs.callPackage ./pkgs/obs-pwvideo { };
-      obsPwvideoOverlay = final: _prev: {
-        obs-pwvideo = final.callPackage ./pkgs/obs-pwvideo { };
-      };
-      obsPwvideoModule = ./modules/programs/obs-pwvideo;
 
       # "compilación final": como `cargo build` junta todos los crates,
       # aquí juntamos hosts + módulos en una configuración completa.
@@ -203,26 +195,11 @@
         aurora = pkgsUnfree.callPackage ./pkgs/aurora { };
       };
 
-      overlays = {
-        veadotube-mini = veadotubeMiniOverlay;
-        obs-pwvideo = obsPwvideoOverlay;
-        default = lib.composeManyExtensions [
-          veadotubeMiniOverlay
-          obsPwvideoOverlay
-        ];
-      };
-
-      nixosModules = {
-        veadotube-mini = veadotubeMiniModule;
-        obs-pwvideo = obsPwvideoModule;
-      };
-
       nixosConfigurations = {
         "loon-laptop" = mkHost "loon-laptop" [ ];
-        # Sin lanzaboote: hosts/nixos-pc/eac.nix lo reemplaza por
-        # systemd-boot directo con el binario firmado por la CA de CachyOS.
-        # Importarlo dejaba UKIs huérfanas en la ESP (generaciones viejas
-        # listadas como entradas fantasma junto al kernel EAC).
+        # systemd-boot directo con el binario firmado por la CA de CachyOS
+        # (hosts/nixos-pc/eac.nix). Sin UKIs: las generaciones viejas quedaban
+        # como entradas fantasma en la ESP junto al kernel EAC.
         "nixos-pc" = mkHost "nixos-pc" [
           nix-flatpak.nixosModules.nix-flatpak
         ];
@@ -243,9 +220,29 @@
         // {
           cargo-target-cache = cargoTargetCache.tests.focused;
           mpvpaper-wallpaper = self.packages.${system}.mpvpaper-wallpaper.tests.focused;
+          moonlight-power = (pkgs.callPackage ./pkgs/moonlight-power {
+            inherit loonLaunch;
+          }).tests.focused;
           # Pruebas de los scripts node que genera gentle-ai-bootstrap. El
           # sandbox no trae `nix-store`, así que las referencias del paquete se
           # pasan ya calculadas por Nix.
+          pi-compaction-threshold-tests = pkgs.runCommand "pi-compaction-threshold-tests" {
+            nativeBuildInputs = [ pkgs.nodejs ];
+          } ''
+            cp ${./pkgs/pi-compaction-threshold/sync.test.mjs} sync.test.mjs
+            cp ${./pkgs/pi-compaction-threshold/sync.mjs} sync.mjs
+            node --test sync.test.mjs
+            touch $out
+          '';
+          equibop-voice-normalizer-tests = pkgs.runCommand "equibop-voice-normalizer-tests" {
+            nativeBuildInputs = [ pkgs.nodejs ];
+          } ''
+            cp ${./pkgs/equibop-voice-normalizer/normalizer.test.cjs} normalizer.test.cjs
+            cp ${./pkgs/equibop-voice-normalizer/audio.js} audio.js
+            cp ${./pkgs/equibop-voice-normalizer/worklet.js} worklet.js
+            node --test normalizer.test.cjs
+            touch $out
+          '';
           gentle-ai-bootstrap-tests = pkgs.runCommand "gentle-ai-bootstrap-tests" {
             nativeBuildInputs = [ pkgs.nodejs ];
           } ''
