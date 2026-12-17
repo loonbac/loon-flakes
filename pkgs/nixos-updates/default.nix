@@ -601,35 +601,42 @@ def main():
         atomic_write(summary_file, summary_content)
         print("Parsed %d updates." % count)
 
-    elif mode == "apps-aurora":
-        # Comprueba la última release estable de Aurora en GitHub y la compara
-        # con la versión escrita en el repo. Sin red, no rompe nada.
-        listed = sys.argv[2] if len(sys.argv) > 2 else ""
-        current = sys.argv[3] if len(sys.argv) > 3 else ""
+    elif mode == "apps":
+        # Comprueba la última release estable de una app local en GitHub y la
+        # compara con la versión del repo. Uso:
+        #   apps <nombre> <owner/repo> <version-local> <prefijo-tag>
+        # Sin red no rompe nada: simplemente no anuncia nada.
+        name = sys.argv[2] if len(sys.argv) > 2 else ""
+        repo = sys.argv[3] if len(sys.argv) > 3 else ""
+        current = sys.argv[4] if len(sys.argv) > 4 else ""
+        prefix = sys.argv[5] if len(sys.argv) > 5 else ""
         latest = ""
         try:
             import urllib.request
             req = urllib.request.Request(
-                "https://api.github.com/repos/mollie2999/Aurora/releases?per_page=20",
+                "https://api.github.com/repos/%s/releases?per_page=30" % repo,
                 headers={"Accept": "application/vnd.github+json", "User-Agent": "nixos-updates"},
             )
             with urllib.request.urlopen(req, timeout=15) as resp:
                 data = json.loads(resp.read().decode())
             releases = [r for r in data if not r.get("prerelease") and not r.get("draft")]
             if releases:
-                latest = str(releases[0].get("tag_name", "")).lstrip("v")
+                tag = str(releases[0].get("tag_name", ""))
+                if prefix and tag.startswith(prefix):
+                    tag = tag[len(prefix):]
+                elif tag.startswith("v"):
+                    tag = tag[1:]
+                latest = tag
         except Exception as exc:
-            print("apps-aurora: sin respuesta (%s)" % exc, file=sys.stderr)
-        atomic_write(cache_dir / "apps-aurora", (latest or "") + "\n")
+            print("apps(%s): sin respuesta (%s)" % (name, exc), file=sys.stderr)
         apps_file = cache_dir / "apps-updates.txt"
-        entries = [l for l in read_text(apps_file).splitlines() if not l.startswith("Aurora ")]
+        entries = [l for l in read_text(apps_file).splitlines()
+                   if l.strip() and not l.lstrip().startswith(name + " ")]
         if latest and current and latest != current:
-            entries.append("%-16s %-10s → %s" % ("Aurora", current, latest))
-            print("AURORA %s -> %s" % (current, latest))
+            entries.append("%-16s %-10s → %s" % (name, current, latest))
+            print("%s %s -> %s" % (name.upper(), current, latest))
         elif latest and current:
-            print("AURORA al dia (%s)" % current)
-        # Guion bajo para que las apps locales no se confundan con paquetes de nixpkgs;
-        # la línea visible es la misma que en el resumen.
+            print("%s al dia (%s)" % (name.upper(), current))
         if entries:
             atomic_write(apps_file, "\n".join(entries) + "\n")
             atomic_write(cache_dir / "apps-count", str(len(entries)) + "\n")
@@ -914,10 +921,12 @@ if __name__ == "__main__":
 
         # Apps locales: se comprueban siempre, aunque la config no cambie, para
         # que una versión nueva de Aurora aparezca sin esperar a un cambio.
-        echo -e "\033[35m󰊠\033[0m Comprobando apps locales (Aurora)..."
-        CURRENT_STEP="comprobación de apps locales (Aurora)"
+        echo -e "\033[35m󰊠\033[0m Comprobando apps locales..."
+        CURRENT_STEP="comprobación de apps locales"
         aurora_local="$(${pkgs.nix}/bin/nix eval --raw "$FLAKE_CACHE#packages.x86_64-linux.aurora.version" 2>> "$RUN_LOG" || true)"
-        ${pkgs.python3}/bin/python3 ${pythonScript} apps-aurora "$CACHE_DIR/summary.txt" "$aurora_local" >> "$RUN_LOG" 2>&1 || true
+        ${pkgs.python3}/bin/python3 ${pythonScript} apps "Aurora" "mollie2999/Aurora" "$aurora_local" "v" >> "$RUN_LOG" 2>&1 || true
+        oneclient_local="$(tr -d '\n' < "$FLAKE_CACHE/pkgs/oneclient/version" 2>> "$RUN_LOG" || true)"
+        ${pkgs.python3}/bin/python3 ${pythonScript} apps "OneClient" "Polyfrost/OneLauncher" "$oneclient_local" "oneclient-" >> "$RUN_LOG" 2>&1 || true
 
         # Si ambos árboles son idénticos a los del último éxito, no es
         # necesario volver a evaluar sus listas de paquetes.
