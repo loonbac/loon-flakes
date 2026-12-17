@@ -1,5 +1,5 @@
 # Aplicaciones de juegos exclusivas del PC de escritorio.
-{ citron-nextendo, config, lib, pkgs, ... }:
+{ config, lib, pkgs, ... }:
 
 let
   nvidiaFlatpakVer = builtins.replaceStrings [ "." ] [ "-" ] config.hardware.nvidia.package.version;
@@ -26,12 +26,6 @@ in
   hardware.graphics.enable32Bit = true;
   services.pipewire.alsa.support32Bit = true;
   hardware.steam-hardware.enable = true;
-  programs.citron-nextendo = {
-    enable = true;
-    # El Ryzen 7 5700X soporta el baseline x86-64-v3 de la build optimizada.
-    package = citron-nextendo.packages.${pkgs.stdenv.hostPlatform.system}.citron-nextendo-v3;
-  };
-
   # Sober, PokeMMO y Epic Games Launcher se instalan desde Flathub. Este módulo
   # se importa solo en nixos-pc, por lo que ni Flatpak ni estos juegos llegan a
   # la laptop. Los runtimes GL/GL32 de NVIDIA se derivan dinámicamente de

@@ -3,12 +3,6 @@
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
-    # Citron Nextendo: empaqueta los AppImages Linux oficiales en URLs
-    # inmutables y expone un módulo NixOS reutilizable; no recompila Citron.
-    citron-nextendo = {
-      url = "github:loonbac/citron-nextendo-nix";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
     # PORT: terminal con GPUI y sistema de plugins. Canal movil: la rama publicada
     # en GitHub, para que `nix flake update` (y por tanto `rebuild update`) la
     # avance. Para probar cambios locales sin commitear se sobrescribe el input
@@ -58,7 +52,7 @@
     nix-flatpak.url = "github:gmodena/nix-flatpak";
   };
 
-  outputs = { self, nixpkgs, citron-nextendo, port, loon-launch, code-insiders-flake, antigravity-nix, nix-flatpak, helium-browser }:
+  outputs = { self, nixpkgs, port, loon-launch, code-insiders-flake, antigravity-nix, nix-flatpak, helium-browser }:
     let
       system = "x86_64-linux";
       lib = nixpkgs.lib;
@@ -130,10 +124,6 @@
             postFixup = "true";
           });
 
-      citronNextendoPackage = citron-nextendo.packages.${system}.default;
-      citronNextendoOverlay = citron-nextendo.overlays.default;
-      citronNextendoModule = citron-nextendo.nixosModules.default;
-
       veadotubeMiniPackage = pkgsUnfree.callPackage ./pkgs/veadotube-mini { };
       veadotubeMiniOverlay = final: _prev: {
         veadotube-mini = final.callPackage ./pkgs/veadotube-mini { };
@@ -156,7 +146,6 @@
           vscode-insiders = vscode-insiders;
           antigravity-cli = antigravity-nix.packages.${system}.google-antigravity-cli;
           antigravity-ide = antigravity-nix.packages.${system}.google-antigravity-ide-no-fhs;
-          inherit citron-nextendo;
           # PORT llega como paquete ya resuelto: el modulo no debe conocer
           # inputs del flake ni llamar a getFlake, que exigiria --impure.
           port = port.packages.${system}.default;
@@ -232,9 +221,6 @@
         cargo-target-cache = cargoTargetCache;
         gentle-ai-bootstrap = gentleAiBootstrap;
         gentle-stack-update = gentleStackUpdate;
-        # Fork de Citron Neo con juego online mediante Nextendo Network.
-        citron-nextendo = citronNextendoPackage;
-        citron-nextendo-v3 = citron-nextendo.packages.${system}.citron-nextendo-v3;
         veadotube-mini = veadotubeMiniPackage;
         obs-pwvideo = obsPwvideoPackage;
         cline = pkgs.callPackage ./pkgs/cline-launcher { };
@@ -246,18 +232,15 @@
       };
 
       overlays = {
-        citron-nextendo = citronNextendoOverlay;
         veadotube-mini = veadotubeMiniOverlay;
         obs-pwvideo = obsPwvideoOverlay;
         default = lib.composeManyExtensions [
-          citronNextendoOverlay
           veadotubeMiniOverlay
           obsPwvideoOverlay
         ];
       };
 
       nixosModules = {
-        citron-nextendo = citronNextendoModule;
         veadotube-mini = veadotubeMiniModule;
         obs-pwvideo = obsPwvideoModule;
       };
@@ -269,7 +252,6 @@
         # Importarlo dejaba UKIs huérfanas en la ESP (generaciones viejas
         # listadas como entradas fantasma junto al kernel EAC).
         "nixos-pc" = mkHost "nixos-pc" [
-          citron-nextendo.nixosModules.default
           nix-flatpak.nixosModules.nix-flatpak
         ];
         # Para tu propia máquina: copia `hosts/ejemplo/` a `hosts/<tu-host>/`,

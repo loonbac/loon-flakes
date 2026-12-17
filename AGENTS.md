@@ -169,8 +169,8 @@ misma razón y separar lo que tiene dueño, dependencias o ciclo de vida propios
    hostname en `modules/`.
 5. **Composición explícita.** La única capa de composición es `flake.nix`
    (`mkHost`) + `hosts/<host>/default.nix`: `mkHost` inyecta `./modules`
-   completo y el host agrega sus extras (nixos-pc añade lanzaboote, nix-flatpak
-   y citron-nextendo). Lo que un host necesita se declara ahí, no condicionado
+   completo y el host agrega sus extras (nixos-pc añade nix-flatpak). Lo que un
+   host necesita se declara ahí, no condicionado
    dentro de los módulos.
 6. **`pkgs/` es el catálogo de piezas reutilizables.** Una carpeta por concepto
    con nombre semántico (`ts-bypass`, `mpvpaper-wallpaper`, `niri-cycle`);
@@ -455,26 +455,6 @@ y `cert` (solo claves), leído de `modules/services/openssh/ssh-auth-mode`.
   `grep -ao 'setWebRTCIPHandlingPolicy("[^"]*")' <store>/opt/Equibop/resources/app.asar`.
 - **Si el voice chat se queda en "RTC Connecting"**: el valor está mal — usar
   `default_public_and_private_interfaces` (ver Lecciones aprendidas).
-
-### Actualizar Citron Nextendo
-
-- **Fuente externa**: el input `citron-nextendo` de `flake.nix` consume el flake
-  público independiente `github:loonbac/citron-nextendo-nix`; este repo no
-  compila ni refleja artefactos de Citron.
-- **Paquete/módulo**: provienen de los outputs `packages`, `overlays` y
-  `nixosModules` del flake externo. `loon-flakes` conserva aliases públicos por
-  compatibilidad.
-- **Activación exclusiva**: `hosts/nixos-pc/gaming.nix`, con la variante
-  `x86_64_v3` para el Ryzen 7 5700X. No habilitarlo en los demás hosts.
-- **Actualización automática**:
-  `loonbac/citron-nextendo-nix/.github/workflows/update.yml` espera una release
-  Linux oficial exitosa, verifica los SHA-256 de sus tres AppImages, los copia
-  byte por byte a una release inmutable y actualiza sus hashes Nix.
-- Para traer una release nueva a NixOS se usa el flujo normal `rebuild update`,
-  que actualiza el input en `flake.lock`; un rebuild normal no hace downgrade.
-- No compilar Citron localmente para validar este módulo. Probar solo la
-  evaluación o el paquete AppImage ya publicado; el build C++ puede consumir
-  decenas de GiB de RAM.
 
 ### Editar AnyDesk (escritorio remoto)
 
@@ -764,10 +744,6 @@ y `cert` (solo claves), leído de `modules/services/openssh/ssh-auth-mode`.
   sistema, no home-manager); `configHome = "/home/loonbac"` sincroniza el tema.
 - **El rebuild puede tardar** (compila niri, quickshell) — usar
   timeouts generosos (600000 ms).
-- **Citron Nextendo**: upstream reemplaza y borra la release mutable
-  `nightly-linux`. El flake externo conserva sus AppImages oficiales byte por
-  byte en una release inmutable por commit; no recompilar Citron ni fijar
-  permanentemente el URL mutable de upstream.
 - **Equibop + Tailscale → "DTLS Connecting"**: el voice chat se cuelga si
   WebRTC se bindea a la interfaz de la VPN. El fix vive en
   `modules/programs/equibop/default.nix` y **parchea el `app.asar`** (inyecta
