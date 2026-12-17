@@ -59,23 +59,39 @@ in
       "runtime/org.freedesktop.Platform.GL32.nvidia-${nvidiaFlatpakVer}/x86_64/1.4"
     ];
 
-    overrides."org.vinegarhq.Sober".Context = {
-      # Discord Rich Presence: permite a Sober conectarse tanto al socket de
-      # Discord Flatpak como al de clientes nativos (Discord/Equibop). Solo se
-      # exponen estos dos endpoints del runtime del usuario.
-      filesystems = [
-        "xdg-run/app/com.discordapp.Discord:create"
-        "xdg-run/discord-ipc-0"
-      ];
+    # El override va bajo `overrides.settings` (formato de nix-flatpak): con
+    # la clave antigua `overrides.<app>` no se puede mezclar.
+    overrides.settings = {
+      "org.vinegarhq.Sober".Context = {
+        # Discord Rich Presence: permite a Sober conectarse tanto al socket de
+        # Discord Flatpak como al de clientes nativos (Discord/Equibop). Solo se
+        # exponen estos dos endpoints del runtime del usuario.
+        filesystems = [
+          "xdg-run/app/com.discordapp.Discord:create"
+          "xdg-run/discord-ipc-0"
+        ];
 
-      # Impide que Sober vea /dev/input (gamepads/controladores). El teclado y
-      # el mouse siguen llegando normalmente a través del socket de Wayland.
-      devices = [ "!input" ];
+        # Impide que Sober vea /dev/input (gamepads/controladores). El teclado y
+        # el mouse siguen llegando normalmente a través del socket de Wayland.
+        devices = [ "!input" ];
+      };
+
+      # PokeMMO necesita poder seleccionar ROMs y otros archivos guardados en
+      # cualquier carpeta del usuario.
+      "com.pokemmo.PokeMMO".Context.filesystems = [ "home" ];
+
+      # OneClient muestra el mini-reproductor con los MPRIS del bus de sesión
+      # (navegador, spotify, etc.). El sandbox de Flatpak no ve esos nombres
+      # sin la política de bus de sesión correcta: `Session Bus Policy` (no
+      # `[Context] talk-name=`, que flatpak ignora).
+      "org.polyfrost.OneClient"."Session Bus Policy" = {
+        "org.mpris.MediaPlayer2.*" = "talk";
+      };
+      # La portada del tema en MPRIS llega como file:///tmp/.org.chromium.Chromium.*;
+      # (nombre aleatorio por sesión). Flatpak no admite globs en filesystems, así
+      # que se expone /tmp en solo lectura para que el widget lea la carátula.
+      "org.polyfrost.OneClient".Context.filesystems = [ "/tmp:ro" ];
     };
-
-    # PokeMMO necesita poder seleccionar ROMs y otros archivos guardados en
-    # cualquier carpeta del usuario.
-    overrides."com.pokemmo.PokeMMO".Context.filesystems = [ "home" ];
   };
 
   # Sober suele publicar el audio del juego a volumen completo. Dale un
