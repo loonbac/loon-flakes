@@ -45,10 +45,10 @@ THIRD_PARTY = [
     r"antigravity", r"^loon-", r"^loon$",
     r"veadotube-mini", r"^obs-", r"^wrapped-obs-",
     r"newtab-dashboard", r"^gentle-", r"^engram", r"^pi-", r"^pi$", r"cline",
-    r"better-claude", r"^helium", r"code-insiders", r"vscode",
+    r"better-claude", r"^helium",
     r"equibop", r"pear-desktop", r"cargo-target-cache", r"anydesk",
     r"google-chrome", r"^port-", r"lanzaboote", r"lzbt", r"^steam",
-    r"win11osx-cursor", r"mpv-with-scripts", r"heroic",
+    r"win11osx-cursor", r"mpv-with-scripts",
 ]
 
 TRANSIENT = re.compile(
@@ -309,7 +309,6 @@ COMMON_NAMES = {
     "fish": "Fish",
     "openssh": "OpenSSH",
     "openssl": "OpenSSL",
-    "code-insiders": "Code Insiders",
     "obs-studio": "OBS Studio",
     "antigravity": "Antigravity",
     "antigravity-cli": "Antigravity CLI",

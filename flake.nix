@@ -34,11 +34,6 @@
       url = "github:schembriaiden/helium-browser-nix-flake";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    # VS Code Insiders (no está en nixpkgs; flake que lo empaqueta al día).
-    code-insiders-flake = {
-      url = "github:iosmanthus/code-insiders-flake";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
     # Antigravity (IDE + CLI `agy`) — flake que empaqueta ambos, actualizado
     # 3x/semana por su CI. El lock sigue upstream master; para avanzar:
     # `nix flake update antigravity-nix` (input nombrado, no mueve nixpkgs).
@@ -52,7 +47,7 @@
     nix-flatpak.url = "github:gmodena/nix-flatpak";
   };
 
-  outputs = { self, nixpkgs, port, loon-launch, code-insiders-flake, antigravity-nix, nix-flatpak, helium-browser }:
+  outputs = { self, nixpkgs, port, loon-launch, antigravity-nix, nix-flatpak, helium-browser }:
     let
       system = "x86_64-linux";
       lib = nixpkgs.lib;
@@ -95,35 +90,6 @@
       # (via specialArgs), igual que `port`.
       loonLaunch = loon-launch.packages.${system}.default;
 
-      # VS Code Insiders: el flake upstream solo provee el meta.json
-      # (version + sha256 + url del tarball actualizado a diario por su CI).
-      # En Linux, nixpkgs parchea el ripgrep del tarball (rm + ln o chmod),
-      # pero Insiders no lo trae en esa ruta y el patchPhase falla.
-      # Insiders ya incluye su propio ripgrep funcional, así que lo anulamos.
-      vscode-insiders = let
-        meta = builtins.fromJSON (
-          builtins.readFile "${code-insiders-flake}/meta.json"
-        );
-      in
-        (pkgs.vscode.override {
-          isInsiders = true;
-          useVSCodeRipgrep = true;
-        }).overrideAttrs
-          (oldAttrs: {
-            pname = "vscode-insiders";
-            src = builtins.fetchurl {
-              url = meta.url;
-              sha256 = meta.sha256;
-            };
-            version = meta.version;
-            meta.mainProgram = "code-insiders";
-            # Anular fases de nixpkgs que asumen una estructura que Insiders
-            # no trae: el patchPhase (ripgrep) y el postFixup (vsce-sign)
-            # fallan porque esos binarios no existen en el tarball de Insiders.
-            patchPhase = "true";
-            postFixup = "true";
-          });
-
       veadotubeMiniPackage = pkgsUnfree.callPackage ./pkgs/veadotube-mini { };
       veadotubeMiniOverlay = final: _prev: {
         veadotube-mini = final.callPackage ./pkgs/veadotube-mini { };
@@ -143,7 +109,6 @@
         inherit system;
         specialArgs = {
           helium-browser = helium-browser.packages.${system}.default;
-          vscode-insiders = vscode-insiders;
           antigravity-cli = antigravity-nix.packages.${system}.google-antigravity-cli;
           antigravity-ide = antigravity-nix.packages.${system}.google-antigravity-ide-no-fhs;
           # PORT llega como paquete ya resuelto: el modulo no debe conocer
@@ -195,7 +160,6 @@
         };
         # Tema de cursor Win11OSX (Xcursor nativo de Linux).
         win11osx-cursor = pkgs.callPackage ./pkgs/win11osx-cursor { };
-        vscode-insiders = vscode-insiders;
         helium-browser = helium-browser.packages.${system}.default;
         nixos-updates = pkgs.callPackage ./pkgs/nixos-updates { };
         nixos-ssh = pkgs.callPackage ./pkgs/nixos-ssh { };

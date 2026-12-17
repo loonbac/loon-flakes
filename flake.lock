@@ -21,26 +21,6 @@
         "type": "github"
       }
     },
-    "code-insiders-flake": {
-      "inputs": {
-        "nixpkgs": [
-          "nixpkgs"
-        ]
-      },
-      "locked": {
-        "lastModified": 1796722787,
-        "narHash": "sha256-10cym3LI4gy7urW6diib1AO9Yjmrk28hSdhVJ+mTs1k=",
-        "owner": "iosmanthus",
-        "repo": "code-insiders-flake",
-        "rev": "ff3d1851be40fc63e9612ab5d6837b953e45fb3c",
-        "type": "github"
-      },
-      "original": {
-        "owner": "iosmanthus",
-        "repo": "code-insiders-flake",
-        "type": "github"
-      }
-    },
     "crane": {
       "locked": {
         "lastModified": 1796168165,
@@ -190,7 +170,6 @@
     "root": {
       "inputs": {
         "antigravity-nix": "antigravity-nix",
-        "code-insiders-flake": "code-insiders-flake",
         "helium-browser": "helium-browser",
         "loon-launch": "loon-launch",
         "nix-flatpak": "nix-flatpak",
