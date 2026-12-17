@@ -5,6 +5,11 @@
 # El root de Valve (~/.local/share/Steam o STEAM_ROOT) solo se usa como motor:
 # si falta el runtime de steam, el wrapper extrae el bootstrap de steam-unwrapped
 # sin instalar ni exponer el cliente `steam`.
+#
+# Excepcion de la politica de versiones: Aurora no esta en nixpkgs y upstream
+# solo publica releases (no hay rama ni canal de actualizacion). La version es
+# reproducible a proposito; la mueve `nixos-updates apps-apply` en cada
+# `rebuild update` (`pkgs/nixos-updates/apps.json`), no una mano.
 {
   lib,
   stdenvNoCC,

@@ -12,6 +12,9 @@
   stdenv,
 }:
 
+# Excepcion de la politica de versiones: el plugin se publica como .deb en una
+# release, no hay canal; la version la mueve `nixos-updates apps-apply` en
+# `rebuild update` (`pkgs/nixos-updates/apps.json`).
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "obs-aitum-vertical";
   version = "1.6.9";
