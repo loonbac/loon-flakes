@@ -56,12 +56,13 @@
 
   options.loon.personal.enable = lib.mkOption {
     type = lib.types.bool;
-    default = true;
+    default = false;
     description = ''
-      Interruptor general del catálogo personal de loonbac: providers de Pi
-      con sus credenciales, perfiles de jueces, servidores MCP de su home y
-      ajustes propios. Apagarlo deja un sistema funcional sin datos de
-      nadie; cada área se puede encender por separado abajo.
+      Interruptor general del catálogo personal de loonbac: providers de Pi,
+      perfiles de jueces y servidores MCP de su home. El catálogo ya no vive
+      en el repo público: se lee en tiempo de activación desde
+      ~/.config/loon/pi-personal.json. Apagarlo deja un sistema funcional sin
+      datos de nadie; cada área se puede encender por separado abajo.
     '';
   };
 
@@ -69,10 +70,9 @@
     type = lib.types.bool;
     default = config.loon.personal.enable;
     description = ''
-      Providers de Pi de loonbac (inception): su estructura,
-      costes y mapas de thinking. Las claves las pone cada uno en su propio
-      home (~/.config/<nombre>/api-key, 0600); sin el archivo la entrada no
-      autentica, pero tampoco rompe al resto.
+      Providers de Pi de loonbac (inception, subq) desde el catálogo local
+      ~/.config/loon/pi-personal.json (fuera de git). Las claves las pone cada
+      uno en su propio home (~/.config/<nombre>/api-key, 0600).
     '';
   };
 
@@ -80,8 +80,9 @@
     type = lib.types.bool;
     default = config.loon.personal.enable;
     description = ''
-      Perfiles de jueces (jd-judge-a/b) y fallbacks atados a las cuentas de
-      loonbac. Requieren sus logins; apagados no afectan al resto del stack.
+      Perfiles de jueces (jd-judge-a/b) desde el catálogo local
+      ~/.config/loon/pi-personal.json. Requieren sus logins; apagados no
+      afectan al resto del stack.
     '';
   };
 
@@ -89,8 +90,9 @@
     type = lib.types.bool;
     default = config.loon.personal.enable;
     description = ''
-      Servidores MCP del home de loonbac (rakya, flow-mcp, dataimpulse):
-      wrappers y datos mutables que solo existen en su máquina.
+      Servidores MCP del home de loonbac (rakya, flow-mcp, dataimpulse) desde
+      el catálogo local ~/.config/loon/pi-personal.json: wrappers y datos
+      mutables que solo existen en su máquina.
     '';
   };
 

@@ -27,6 +27,10 @@
 , personalPiProviders ? true
 , personalJudges ? true
 , personalMcpServers ? true
+# Catálogo personal fuera de git, leído en tiempo de activación (no en
+# evaluación: el flake es puro y no puede leer el home). Si no existe, el repo
+# no aporta nada personal. Formato JSON: {piModelProviders, subagentModelProfiles, mcpServers}.
+, personalCatalogPath ? "${loonHome}/.config/loon/pi-personal.json"
 , gentlePiSource ? "npm:gentle-pi"
 , gentlePiPackageSubpath ? "npm/node_modules/gentle-pi"
 , useGentleAiDevRuntime ? false
@@ -114,100 +118,11 @@ let
     tuiMode = "fullscreen";
   };
 
-  # Este attrset se fusiona sobre ~/.pi/agent/models.json con Object.assign en
-  # cada activación, así que toda entrada declarada aquí se re-inyecta y no
-  # puede eliminarse editando el JSON a mano.
-  #
-  # Ningún valor secreto va aquí: el repo es público. `apiKey` se resuelve con
-  # `!command` contra un archivo 0600 del home, así que la credencial vive solo
-  # en ~/.config/<provider>/api-key y nunca entra al repo ni al store.
-  # Providers con las credenciales de loonbac (inception, subq).
-  piModelProviders = lib.optionalAttrs personalPiProviders {
-    inception = {
-      name = "Inception Labs";
-      baseUrl = "https://api.inceptionlabs.ai/v1";
-      api = "openai-completions";
-      apiKey = "!cat ${loonHome}/.config/inception/api-key";
-      compat = {
-        maxTokensField = "max_completion_tokens";
-        supportsDeveloperRole = false;
-        supportsReasoningEffort = true;
-        thinkingFormat = "openai";
-      };
-      models = [
-        {
-          id = "mercury-3";
-          name = "Mercury 3";
-          reasoning = true;
-          thinkingLevelMap = {
-            off = "instant";
-            minimal = "low";
-            low = "low";
-            medium = "medium";
-            high = "high";
-            xhigh = null;
-            max = null;
-          };
-          input = [ "text" ];
-          cost = {
-            input = 0.10;
-            output = 0.35;
-            cacheRead = 0.01;
-            cacheWrite = 0;
-          };
-          contextWindow = 1000000;
-          maxTokens = 131072;
-        }
-      ];
-    };
-
-    # SubQ oficial (api.subq.ai). Savant razona siempre y solo admite
-    # `temperature` 1, así que el modelo no declara `off` en
-    # `thinkingLevelMap`: Pi nunca pide temperatura propia y el nivel de
-    # thinking sigue mapeando a `reasoning_effort`. Verificado contra la API
-    # real: `developer` no es un rol válido (400) y `xhigh`/`max`/`minimal` se
-    # aceptan tal cual, por eso no hacen falta alias. Savant es preview y no
-    # cobra, por eso `cost` va en cero en vez de inventar tarifas.
-    subq = {
-      name = "SubQ";
-      baseUrl = "https://api.subq.ai/v1";
-      api = "openai-completions";
-      apiKey = "!cat ${loonHome}/.config/subq/api-key";
-      compat = {
-        supportsDeveloperRole = false;
-        supportsReasoningEffort = true;
-        thinkingFormat = "openai";
-        maxTokensField = "max_completion_tokens";
-      };
-      models = [
-        {
-          id = "subq-savant-latest";
-          name = "SubQ Savant";
-          reasoning = true;
-          thinkingLevelMap = {
-            off = null;
-            minimal = "minimal";
-            low = "low";
-            medium = "medium";
-            high = "high";
-            xhigh = "xhigh";
-            max = "max";
-          };
-          input = [ "text" "image" ];
-          cost = {
-            input = 0;
-            output = 0;
-            cacheRead = 0;
-            cacheWrite = 0;
-          };
-          # El contexto de 4M se reparte entre entrada y salida; estos dos
-          # valores salen de la propia documentación de Savant para agentes.
-          contextWindow = 3872000;
-          maxTokens = 128000;
-        }
-      ];
-    };
-  };
+  # El catálogo personal de providers de Pi no vive en este repo: el script de
+  # activación lo lee de personalCatalogPath (~/.config/loon/pi-personal.json,
+  # fuera de git) y lo fusiona sobre ~/.pi/agent/models.json. Aquí queda vacío
+  # para que un clon del repo público no reciba ningún provider ajeno.
+  piModelProviders = { };
 
   # Los providers `cpa-*` que había aquí se retiraron al migrar a providers
   # nativos de Pi. jd-judge-a y jd-judge-b usan familias distintas (Anthropic y
@@ -258,22 +173,7 @@ let
   # judge that is briefly unavailable is still better than one that is permanently mediocre.
   # Do not "fix" it by downgrading — re-read this paragraph before touching the value.
   # Jueces atados a los logins de loonbac (antigravity/*).
-  subagentModelProfiles = lib.optionalAttrs personalJudges {
-    # Anthropic. The strongest reasoning model the account can reach, which is the point of a
-    # role that only runs when someone explicitly asks for a second opinion.
-    jd-judge-a = { model = "antigravity/claude-opus-5-5"; effort = "high"; };
-    # Google, a different family from the judge above so the two never share a bias. Same
-    # criterion as above: chosen for the best answer, not for the cheapest one.
-    jd-judge-b = { model = "antigravity/gemini-4-argon"; effort = "high"; };
-    # Everything else — the orchestrator roles, the btw side channel and the four review
-    # lenses — is intentionally absent. See the note above the set for why, and for the
-    # review-route dependency that has to hold before the lenses may stay absent.
-    # Rutas sin agente: ni el refuter ni el validador son agentes de Pi (la review
-    # nativa los ejecuta por su propio relay) y los agentes sdd-* se retiraron de
-    # esta máquina, con sus ficheros borrados durante el sync. Una ruta que no
-    # puede casar con ningún agente solo produce el aviso "did not match any
-    # agent and was ignored" en cada arranque, así que no se declaran.
-  };
+  subagentModelProfiles = { };
 
 
   gentleModelProfiles = lib.mapAttrs (_name: profile: {
@@ -489,33 +389,39 @@ let
   # contexto, y Pi activa codemode cuando un server con esa exposición conecta.
   mcpOnDemand = writeText "mcp-on-demand.mjs" (builtins.readFile ./mcp-on-demand.mjs);
 
-  mcpConfig = writeText "mcp.json" (builtins.toJSON {
-    # Servidores MCP del home de loonbac: solo existen en su máquina.
-    mcpServers = lib.optionalAttrs personalMcpServers {
-      rakya = {
-        command = "${loonHome}/.local/share/loon-pi-mcp/run-rakya-mcp";
-        args = [ ];
-        cwd = "${loonHome}/.local/share/loon-pi-mcp";
-        description = "RAKYA — Discord relay: list guilds, inspect a guild, read messages (with before/after pagination) and send a message";
-      };
-      flow-mcp = {
-        command = "${loonHome}/.local/bin/flow-mcp";
-        args = [ ];
-        description = "Google Flow via the Go single-daemon MCP over headed-Chrome CDP: images, characters, scenes (video spends credits)";
-      };
-      # Residential proxy for pages that block this host or change by region.
-      # The proxy is used ONLY inside this server: the store holds no
-      # credentials and no HTTP(S)_PROXY is exported anywhere. The wrapper
-      # reads DI_USER/DI_PASS from ~/mcp/dataimpulse/.env (0600) and exports
-      # them into that single child process.
-      dataimpulse = {
-        command = "${nodejs}/bin/node";
-        args = [ "${mcpOnDemand}" "--name" "dataimpulse" "--" "${loonHome}/mcp/dataimpulse/run.sh" ];
-        cwd = "${loonHome}/mcp/dataimpulse";
-        description = "DataImpulse residential proxy: fetch_page (clean text/raw HTML, country/city/session) and check_exit_ip";
-      };
+  mergeMcpConfig = writeText "merge-pi-mcp.mjs" ''
+    import fs from "node:fs";
+
+    const [targetPath, catalogPath, nodejsPath, mcpOnDemandPath] = process.argv.slice(2);
+    const catalog = catalogPath && fs.existsSync(catalogPath)
+      ? JSON.parse(fs.readFileSync(catalogPath, "utf8"))
+      : {};
+    const expand = (value) => {
+      if (typeof value === "string") {
+        return value
+          .replaceAll("@NODEJS@", nodejsPath)
+          .replaceAll("@MCP_ON_DEMAND@", mcpOnDemandPath);
+      }
+      if (Array.isArray(value)) return value.map(expand);
+      if (value && typeof value === "object") {
+        return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, expand(v)]));
+      }
+      return value;
     };
-  });
+    const current = fs.existsSync(targetPath)
+      ? JSON.parse(fs.readFileSync(targetPath, "utf8"))
+      : {};
+    const servers = {
+      ...(current.mcpServers && typeof current.mcpServers === "object" ? current.mcpServers : {}),
+      ...(catalog.mcpServers && typeof catalog.mcpServers === "object" ? expand(catalog.mcpServers) : {}),
+    };
+    const next = { ...current, mcpServers: servers };
+    const mode = 0o600;
+    const temporary = `''${targetPath}.nix-tmp-''${process.pid}`;
+    fs.mkdirSync(targetPath.replace(/\/[^/]+$/, ""), { recursive: true });
+    fs.writeFileSync(temporary, `''${JSON.stringify(next, null, 2)}\n`, { mode });
+    fs.renameSync(temporary, targetPath);
+  '';
 
 
 
@@ -628,8 +534,11 @@ let
   mergeModels = writeText "merge-pi-models.mjs" ''
     import fs from "node:fs";
 
-    const [modelsPath, manifestPath] = process.argv.slice(2);
+    const [modelsPath, manifestPath, catalogPath] = process.argv.slice(2);
     const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
+    const catalog = catalogPath && fs.existsSync(catalogPath)
+      ? JSON.parse(fs.readFileSync(catalogPath, "utf8"))
+      : {};
     const models = fs.existsSync(modelsPath)
       ? JSON.parse(fs.readFileSync(modelsPath, "utf8"))
       : {};
@@ -637,7 +546,7 @@ let
     if (!models.providers || typeof models.providers !== "object" || Array.isArray(models.providers)) {
       models.providers = {};
     }
-    Object.assign(models.providers, manifest.piModelProviders);
+    Object.assign(models.providers, manifest.piModelProviders, catalog.piModelProviders ?? {});
 
     const previous = fs.existsSync(modelsPath) ? fs.statSync(modelsPath) : null;
     const mode = previous ? previous.mode & 0o777 : 0o600;
@@ -905,9 +814,15 @@ let
     import fs from "node:fs";
     import path from "node:path";
 
-    const [agentDir, manifestPath] = process.argv.slice(2);
+    const [agentDir, manifestPath, catalogPath] = process.argv.slice(2);
     const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
-    const profiles = manifest.subagentModelProfiles;
+    const catalog = catalogPath && fs.existsSync(catalogPath)
+      ? JSON.parse(fs.readFileSync(catalogPath, "utf8"))
+      : {};
+    const profiles = { ...(manifest.subagentModelProfiles ?? {}), ...(catalog.subagentModelProfiles ?? {}) };
+    const gentleProfiles = Object.fromEntries(
+      Object.entries(profiles).map(([name, profile]) => [name, { model: profile.model, thinking: profile.effort }]),
+    );
     const configPath = path.join(agentDir, "subagents.json");
 
     function writeJson(targetPath, value) {
@@ -922,7 +837,7 @@ let
     writeJson(path.join(agentDir, "gentle-fallbacks.json"), manifest.gentleFallbacks);
 
     const gentleDir = path.join(path.dirname(agentDir), "gentle-ai");
-    writeJson(path.join(gentleDir, "models.json"), manifest.gentleModelProfiles);
+    writeJson(path.join(gentleDir, "models.json"), gentleProfiles);
     writeJson(
       path.join(gentleDir, "background-subagents.json"),
       manifest.gentlePortableConfig.backgroundSubagents,
@@ -1184,6 +1099,7 @@ writeShellApplication {
     agent_dir="''${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}"
     npm_node_modules="$agent_dir/npm/node_modules"
     state_path="$HOME/.gentle-ai/state.json"
+    personal_catalog=${lib.escapeShellArg personalCatalogPath}
     repo_dir="''${GENTLE_AI_NIXOS_REPO:-$HOME/.nixos}"
     npm_prefix="''${PI_NPM_PREFIX:-$HOME/.local/share/loon-pi/npm-prefix}"
     mutable_pi="$npm_prefix/bin/pi"
@@ -1676,7 +1592,7 @@ NODE
     # Keep Pi pointed at its stable local identity across Nix generations.
 
     # Reconcile only Nix-managed providers and preserve any local providers.
-    node "${mergeModels}" "$agent_dir/models.json" "${manifest}"
+    node "${mergeModels}" "$agent_dir/models.json" "${manifest}" "$personal_catalog"
 
     if [ ! -d "$gentle_pi_root/assets" ]; then
       echo "gentle-ai-bootstrap: gentle-pi did not install correctly" >&2
@@ -1699,7 +1615,7 @@ NODE
       "$agent_dir/agents/"*.md \
       "$agent_dir/chains/"*.md \
       "$agent_dir/gentle-ai/support/"*.md
-    node "${syncAgentRouting}" "$agent_dir" "${manifest}"
+    node "${syncAgentRouting}" "$agent_dir" "${manifest}" "$personal_catalog"
 
     node "${mergeAppendSystem}" \
       "$agent_dir/APPEND_SYSTEM.md" \
@@ -1722,18 +1638,19 @@ NODE
     done
 
     # mcp.json es el único config de MCP de usuario que Pi lee por sí mismo.
+    # Los servidores personales viven en $personal_catalog (fuera de git) y se
+    # fusionan aquí; un symlink de una activación anterior al store se
+    # reemplaza por un archivo real.
     config_name=mcp.json
     target_path="$agent_dir/$config_name"
-    if ! [ -L "$target_path" ] && [ -e "$target_path" ]; then
-      mkdir -p "$(dirname "$backup_dir/$config_name")"
-      mv "$target_path" "$backup_dir/$config_name"
-    elif [ -L "$target_path" ] && [ "$(readlink -f "$target_path" || true)" != "${mcpConfig}" ]; then
-      mkdir -p "$(dirname "$backup_dir/$config_name")"
-      mv "$target_path" "$backup_dir/$config_name"
+    if [ -L "$target_path" ]; then
+      rm -f "$target_path"
     fi
-    if [ ! -L "$target_path" ]; then
-      ln -s "${mcpConfig}" "$target_path"
+    if [ -e "$target_path" ]; then
+      mkdir -p "$(dirname "$backup_dir/$config_name")"
+      cp "$target_path" "$backup_dir/$config_name"
     fi
+    node "${mergeMcpConfig}" "$target_path" "$personal_catalog" "${nodejs}/bin/node" "${mcpOnDemand}"
 
     node "${mergeState}" "$state_path"
 

@@ -22,6 +22,9 @@
   ];
 
   networking.hostName = "nixos-pc";
+  # Catálogo personal de Pi (providers, jueces, MCP) leído de
+  # ~/.config/loon/pi-personal.json (fuera de git).
+  loon.personal.enable = true;
 
   # La barra solo se muestra en el monitor principal horizontal; el vertical
   # secundario (HDMI-A-2) queda libre.

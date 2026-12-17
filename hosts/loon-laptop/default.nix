@@ -17,6 +17,9 @@
 
   # Identidad del host (análogo al `[package] name` del Cargo.toml).
   networking.hostName = "loon-laptop";
+  # Catálogo personal de Pi (providers, jueces, MCP) leído de
+  # ~/.config/loon/pi-personal.json (fuera de git).
+  loon.personal.enable = true;
   system.stateVersion = "26.05";
 
   # Bypass antiguo desfasado; se reemplaza por Cloudflare Tunnel (bypass.loonbac-dev.moe)
