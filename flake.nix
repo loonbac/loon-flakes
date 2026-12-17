@@ -10,11 +10,10 @@
     # local sucia impide que Nix escriba el flake.lock y congela TODAS las
     # actualizaciones del sistema.
     port = {
-      # Pin al merge 042efea (limpieza CI fast-ci, PRs #34-36, run en verde):
-      # rev cuyo run publicó port-0.1.15 en Cachix contra nixpkgs c8885d2.
-      # La fuente Nix ya excluye workflows/docs, así que tocar el CI ya no
-      # mueve el path; igual no flotar en rama.
-      url = "github:loonbac/port/042efea79327f74d9ead6bed6a9612428865ba66";
+      # Canal móvil: la rama por defecto del repo, para que `nix flake update`
+      # (y por tanto `rebuild update`) la avance. El lock guarda el commit
+      # concreto, así que el build sigue siendo reproducible.
+      url = "github:loonbac/port/master";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     # loon-launch: app launcher Rust/GTK4 (Super+Space, Super+B). Vive en su
@@ -22,11 +21,7 @@
     # avanza `nix flake update loon-launch` (o `rebuild update`), nunca un rev
     # fijado a mano.
     loon-launch = {
-      # Pin al merge 7433712 (PR #35, receta verbatim, run en verde): rev cuyo
-      # run publicó loon-launch-0.1.0 en Cachix contra nixpkgs c8885d2. Igual
-      # que port: no flotar en rama, se mueve junto con nixpkgs (mismo PR) y
-      # con cada merge que toque .github/ (cambia el store path).
-      url = "github:loonbac/loon-launch/7433712dcee867a98e86bad4ec611344088e412a";
+      url = "github:loonbac/loon-launch/main";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     # Helium Browser (no está en nixpkgs; navegador enfocado en privacidad basado en Chromium).
