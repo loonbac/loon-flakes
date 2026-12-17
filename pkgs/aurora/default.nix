@@ -6,10 +6,11 @@
 # si falta el runtime de steam, el wrapper extrae el bootstrap de steam-unwrapped
 # sin instalar ni exponer el cliente `steam`.
 #
-# Excepcion de la politica de versiones: Aurora no esta en nixpkgs y upstream
-# solo publica releases (no hay rama ni canal de actualizacion). La version es
-# reproducible a proposito; la mueve `nixos-updates apps-apply` en cada
-# `rebuild update` (`pkgs/nixos-updates/apps.json`), no una mano.
+# Excepcion de la politica de versiones: Aurora no esta en nixpkgs ni publica
+# flake; upstream tiene codigo en la rama `main` pero los sidecars (DLL de
+# steamclient y overlay Vulkan) solo vienen armados en sus releases. La
+# version es reproducible a proposito; la mueve `nixos-updates apps-apply` en
+# cada `rebuild update` (`pkgs/nixos-updates/apps.json`), no una mano.
 {
   lib,
   stdenvNoCC,
