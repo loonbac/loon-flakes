@@ -160,14 +160,13 @@ misma razón y separar lo que tiene dueño, dependencias o ciclo de vida propios
 3. **La configuración de una máquina vive en `hosts/<host>/`.** Hardware,
    discos, servicios y políticas exclusivos de un host jamás viven en
    `modules/`. Ejemplo correcto: `hosts/nixos-pc/games-disk.nix`. Deuda hoy:
-   `modules/system/extras-disk.nix` (disco de loon-laptop) en el árbol
-   compartido.
+   `hosts/loon-laptop/extras-disk.nix` ya vive en su host.
 4. **Los módulos compartidos no bifurcan por hostname.** Nada de
    `lib.mkIf (config.networking.hostName == ...)` dentro de `modules/` para
    decidir qué instalar: el módulo expone su interfaz (opción `enable`,
-   parámetros) y el host compone lo que necesita. Deuda hoy: `tailscale`
-   (ts-bypass), `moonlight-power`, `quickshell`, `niri` y `system` bifurcan por
-   hostname.
+   parámetros) y el host compone lo que necesita. Cumple: `tailscale`/`moonlight-power` están
+   tras opción y `niri`/`system` reciben parámetros; no queda bifurcación por
+   hostname en `modules/`.
 5. **Composición explícita.** La única capa de composición es `flake.nix`
    (`mkHost`) + `hosts/<host>/default.nix`: `mkHost` inyecta `./modules`
    completo y el host agrega sus extras (nixos-pc añade lanzaboote, nix-flatpak
@@ -194,8 +193,8 @@ misma razón y separar lo que tiene dueño, dependencias o ciclo de vida propios
    mpvpaper-wallpaper: motivos, procedencia y `resume`). El launcher
    (`loon-launch`) trae sus propios tests en su repo. Obligatorio al
    tocar un módulo compartido: validar ambos hosts (`rebuild dry` o
-   `nixos-rebuild build --flake .#<host>`). Falta: `checks` en `flake.nix`, así
-   que `nix flake check` no evalúa los hosts.
+   `nixos-rebuild build --flake .#<host>`). `flake.nix` ya define `checks.${system}`
+   (`hostEvalCheck`), así que `nix flake check --no-build` evalúa ambos hosts.
 10. **Cambios acotados.** Una tarea localizada no reorganiza el repo entero: las
     mejoras que no hacen falta para el objetivo se proponen aparte. La política
     de versiones de arriba manda siempre (sin pins manuales).
@@ -550,8 +549,7 @@ y `cert` (solo claves), leído de `modules/services/openssh/ssh-auth-mode`.
   `retiredPiExtensions` retira `-builtin:mcp` y la extensión del forcer retirado, pero
   nunca la de codemode: filtrarla la revierte en cada activación y gentle-pi vuelve a
   preguntar. Codemode funciona igual (lo aporta gentle-pi).
-- **Ficheros**: el único config de usuario que Pi lee es `~/.pi/agent/mcp.json` (symlink a
-  `mcpConfig`). `mcp-adapter.json`, `mcp-cache.json` y `mcp-project-approvals.json` eran del
+- **Ficheros**: el único config de usuario que Pi lee es `~/.pi/agent/mcp.json`. `mcp-adapter.json`, `mcp-cache.json` y `mcp-project-approvals.json` eran del
   adaptador: la activación los mueve a `backups/nix-gentle-ai/<fecha>/pi-mcp-adapter/`.
 - **`engram` no se declara** en `mcpServers`: la extensión gentle-engram registra los `mem_*`
   nativos por HTTP y su README pide quitar esa clave para evitar doble escritura. Queda `lida`.
@@ -569,17 +567,19 @@ y `cert` (solo claves), leído de `modules/services/openssh/ssh-auth-mode`.
   reconstruye desde `~/Proyectos/flow-mcp` (`go build`). Estado de runtime bajo
   `$XDG_DATA_HOME/flow-mcp` (resuelve al home si no hay XDG). Los detalles de
   comportamiento (tools, cola de trabajos, créditos) viven en el repo del server, no aquí.
-- **Provider `inception` (Mercury 3)**: declarado en `piModelProviders` de
-  `pkgs/gentle-ai-bootstrap/default.nix`, no en `models.json` a mano, para que se re-inyecte en
-  cada activación (`Object.assign`, aditivo: no borra providers del usuario). Es un endpoint
-  OpenAI-compatible (`https://api.inceptionlabs.ai/v1`, `api: openai-completions`), así que
-  **no usa el puente LiteLLM** que la doc de Inception propone para Claude Code: Pi habla el
-  protocolo directo. Detalles: `mercury-3`, 1M de contexto, 131 072 de salida, `reasoning: true`
-  con `thinkingLevelMap` (`off→instant`, `low→low`, `medium→medium`, `high→high`, `xhigh/max`
-  sin soporte) y `compat` con `maxTokensField: max_completion_tokens` +
-  `supportsDeveloperRole: false`.
-  - **La API key no está en el repo ni en el store**: `apiKey` se resuelve con
-    `!cat /home/loonbac/.config/inception/api-key` (archivo 0600) en tiempo de request. Nunca
+- **Catálogo personal de Pi (providers, jueces, MCP) — fuera de git**: ya no vive en
+  `pkgs/gentle-ai-bootstrap/default.nix` (allí queda vacío). Se lee en tiempo de activación de
+  `~/.config/loon/pi-personal.json` (0600, no versionado) y se fusiona en `models.json`,
+  `subagents.json` y `mcp.json`. Los interruptores `loon.personal.*` (por defecto `false`) lo
+  habilitan: `hosts/nixos-pc` y `hosts/loon-laptop` ponen `loon.personal.enable = true`. Un clon
+  sin ese archivo no recibe ningún provider, juez ni MCP de loonbac.
+  - Entre los providers está `inception` (Mercury 3): endpoint OpenAI-compatible
+    (`https://api.inceptionlabs.ai/v1`, `api: openai-completions`), `mercury-3`, 1M de contexto,
+    131 072 de salida, `reasoning: true` con `thinkingLevelMap` (`off→instant`, `low→low`,
+    `medium→medium`, `high→high`, `xhigh/max` sin soporte) y `compat` con
+    `maxTokensField: max_completion_tokens` + `supportsDeveloperRole: false`; y `subq`.
+  - **La API key no está en el repo, en el catálogo local ni en el store**: el catálogo guarda
+    `!cat /home/loonbac/.config/<provider>/api-key` (0600) resuelto en tiempo de request. Nunca
     escribir la clave en `models.json` versionado, en Nix, ni en `AGENTS.md`; el repo es público.
   - Verificado: `GET /v1/models` lista `mercury-2, mercury-2.5, mercury-3, mercury-decide`;
     `pi -p --provider inception --model mercury-3` responde exacto y usa tools (leyó
@@ -657,7 +657,7 @@ y `cert` (solo claves), leído de `modules/services/openssh/ssh-auth-mode`.
   Server propio en `~/mcp/dataimpulse` (Node ESM, stdio, `@modelcontextprotocol/sdk` + `undici`
   + `zod`): `fetch_page(url, country?, city?, session?, raw?)` y
   `check_exit_ip(country?, session?)`. Nix declara solo el wrapper
-  `~/mcp/dataimpulse/run.sh` en `mcpConfig`; las credenciales viven en
+  `~/mcp/dataimpulse/run.sh` en el catálogo local; las credenciales viven en
   `~/mcp/dataimpulse/.env` (0600) y el wrapper las exporta **solo a ese proceso hijo**.
   Regla dura: nunca `HTTP_PROXY`/`HTTPS_PROXY` globales (shell, config de agente, archivo):
   ruteaban todo el tráfico de API por una IP residencial y quemaban el plan.
