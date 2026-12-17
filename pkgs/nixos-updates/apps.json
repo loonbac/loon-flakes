@@ -1,0 +1,22 @@
+[
+  {
+    "name": "Aurora",
+    "repo": "mollie2999/Aurora",
+    "tagPrefix": "v",
+    "asset": "Aurora-Linux-x86_64.tar.gz",
+    "versionFile": "pkgs/aurora/default.nix",
+    "versionRegex": "version = \"([^\"]+)\"",
+    "hashFile": "pkgs/aurora/default.nix",
+    "hashRegex": "hash = \"sha256-[^\"]+\""
+  },
+  {
+    "name": "OneClient",
+    "repo": "Polyfrost/OneLauncher",
+    "tagPrefix": "oneclient-",
+    "asset": "OneClient_{version}_linux_x86_64.flatpak",
+    "versionFile": "pkgs/oneclient/version",
+    "versionRegex": "^(\\S+)\\s*$",
+    "hashFile": "pkgs/oneclient/default.nix",
+    "hashRegex": "hash = \"sha256-[^\"]+\""
+  }
+]

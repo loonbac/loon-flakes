@@ -42,17 +42,32 @@ let
         sudo nixos-rebuild dry-run --flake ".#$HOST"
         ;;
       update)
-        # Antes de mover el lock se comprueba que lo que trae la actualización
-        # tenga binario publicado: si no, no se aplica y se informa qué falta.
-        # "rebuild update force" saltea esa comprobación.
+        # 1) Apps locales (Aurora, OneClient, ...): se aplican siempre, aunque
+        #    nixpkgs esté bloqueado, porque su binario se descarga directo y no
+        #    depende de lo publicado por NixOS. Si no hay red, no rompe nada.
+        apps_out="$(${nixosUpdates}/bin/nixos-updates apps-apply 2>&1 || true)"
+        echo "$apps_out"
+        apps_changed=0
+        case "$apps_out" in
+          *"actualizado a "*|*"apps actualizadas"* ) apps_changed=1 ;;
+        esac
+        # 2) Nixpkgs: antes de mover el lock se comprueba que lo que trae la
+        #    actualización tenga binario publicado; si no, no se aplica nada de
+        #    nixpkgs y se informa qué falta. "rebuild update force" lo saltea.
         force="''${2:-}"
         gate_rc=0
         gate_out="$(${nixosUpdates}/bin/nixos-updates gate 2>&1)" || gate_rc=$?
         if [ "$gate_rc" -eq 3 ] && [ "$force" != "force" ]; then
           echo "$gate_out"
           echo
-          echo "No se aplicó la actualización: hay paquetes sin binario publicado."
-          echo "Si querés forzarla igualmente: 'rebuild update force'."
+          if [ "$apps_changed" -eq 1 ]; then
+            echo "Apps locales actualizadas; NixOS sigue sin binarios publicados."
+            sudo nixos-rebuild boot --flake ".#$HOST"
+            echo "Las apps locales ya están en el próximo arranque (no reinicié la sesión)."
+          else
+            echo "No se aplicó la actualización: hay paquetes sin binario publicado."
+            echo "Si querés forzarla igualmente: 'rebuild update force'."
+          fi
           exit 1
         fi
         echo "$gate_out"
