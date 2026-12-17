@@ -56,14 +56,9 @@
     };
     # Gestión declarativa de aplicaciones Flatpak (juegos de nixos-pc).
     nix-flatpak.url = "github:gmodena/nix-flatpak";
-    # Secure Boot para nixos-pc. Lanzaboote firma el cargador, kernel e initrd.
-    lanzaboote = {
-      url = "github:nix-community/lanzaboote";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
   };
 
-  outputs = { self, nixpkgs, citron-nextendo, port, loon-launch, code-insiders-flake, antigravity-nix, nix-flatpak, lanzaboote, helium-browser }:
+  outputs = { self, nixpkgs, citron-nextendo, port, loon-launch, code-insiders-flake, antigravity-nix, nix-flatpak, helium-browser }:
     let
       system = "x86_64-linux";
       lib = nixpkgs.lib;

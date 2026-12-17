@@ -393,9 +393,15 @@ let
     import fs from "node:fs";
 
     const [targetPath, catalogPath, nodejsPath, mcpOnDemandPath] = process.argv.slice(2);
-    const catalog = catalogPath && fs.existsSync(catalogPath)
-      ? JSON.parse(fs.readFileSync(catalogPath, "utf8"))
-      : {};
+    const readJson = (file, fallback) => {
+      if (!file || !fs.existsSync(file)) return fallback;
+      try { return JSON.parse(fs.readFileSync(file, "utf8")); }
+      catch (error) {
+        console.error(`gentle-ai-bootstrap: ignorando JSON inválido en ''${file}: ''${error.message}`);
+        return fallback;
+      }
+    };
+    const catalog = readJson(catalogPath, {});
     const expand = (value) => {
       if (typeof value === "string") {
         return value
@@ -408,9 +414,7 @@ let
       }
       return value;
     };
-    const current = fs.existsSync(targetPath)
-      ? JSON.parse(fs.readFileSync(targetPath, "utf8"))
-      : {};
+    const current = readJson(targetPath, {});
     const servers = {
       ...(current.mcpServers && typeof current.mcpServers === "object" ? current.mcpServers : {}),
       ...(catalog.mcpServers && typeof catalog.mcpServers === "object" ? expand(catalog.mcpServers) : {}),
@@ -536,12 +540,16 @@ let
 
     const [modelsPath, manifestPath, catalogPath] = process.argv.slice(2);
     const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
-    const catalog = catalogPath && fs.existsSync(catalogPath)
-      ? JSON.parse(fs.readFileSync(catalogPath, "utf8"))
-      : {};
-    const models = fs.existsSync(modelsPath)
-      ? JSON.parse(fs.readFileSync(modelsPath, "utf8"))
-      : {};
+    const readJson = (file, fallback) => {
+      if (!file || !fs.existsSync(file)) return fallback;
+      try { return JSON.parse(fs.readFileSync(file, "utf8")); }
+      catch (error) {
+        console.error(`gentle-ai-bootstrap: ignorando JSON inválido en ''${file}: ''${error.message}`);
+        return fallback;
+      }
+    };
+    const catalog = readJson(catalogPath, {});
+    const models = readJson(modelsPath, {});
 
     if (!models.providers || typeof models.providers !== "object" || Array.isArray(models.providers)) {
       models.providers = {};
@@ -816,9 +824,15 @@ let
 
     const [agentDir, manifestPath, catalogPath] = process.argv.slice(2);
     const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
-    const catalog = catalogPath && fs.existsSync(catalogPath)
-      ? JSON.parse(fs.readFileSync(catalogPath, "utf8"))
-      : {};
+    const readJson = (file, fallback) => {
+      if (!file || !fs.existsSync(file)) return fallback;
+      try { return JSON.parse(fs.readFileSync(file, "utf8")); }
+      catch (error) {
+        console.error(`gentle-ai-bootstrap: ignorando JSON inválido en ''${file}: ''${error.message}`);
+        return fallback;
+      }
+    };
+    const catalog = readJson(catalogPath, {});
     const profiles = { ...(manifest.subagentModelProfiles ?? {}), ...(catalog.subagentModelProfiles ?? {}) };
     const gentleProfiles = Object.fromEntries(
       Object.entries(profiles).map(([name, profile]) => [name, { model: profile.model, thinking: profile.effort }]),
@@ -1099,7 +1113,13 @@ writeShellApplication {
     agent_dir="''${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}"
     npm_node_modules="$agent_dir/npm/node_modules"
     state_path="$HOME/.gentle-ai/state.json"
+    # El catálogo personal solo se lee si `loon.personal.*` lo permite: los
+    # tres interruptores se pasan al script (en evaluación no se puede leer el
+    # home). Con la flag apagada, el archivo no se usa aunque exista.
     personal_catalog=${lib.escapeShellArg personalCatalogPath}
+    personal_pi_providers=${if personalPiProviders then "1" else "0"}
+    personal_judges=${if personalJudges then "1" else "0"}
+    personal_mcp_servers=${if personalMcpServers then "1" else "0"}
     repo_dir="''${GENTLE_AI_NIXOS_REPO:-$HOME/.nixos}"
     npm_prefix="''${PI_NPM_PREFIX:-$HOME/.local/share/loon-pi/npm-prefix}"
     mutable_pi="$npm_prefix/bin/pi"
@@ -1592,7 +1612,9 @@ NODE
     # Keep Pi pointed at its stable local identity across Nix generations.
 
     # Reconcile only Nix-managed providers and preserve any local providers.
-    node "${mergeModels}" "$agent_dir/models.json" "${manifest}" "$personal_catalog"
+    providers_catalog=""
+    [ "$personal_pi_providers" = 1 ] && providers_catalog="$personal_catalog"
+    node "${mergeModels}" "$agent_dir/models.json" "${manifest}" "$providers_catalog"
 
     if [ ! -d "$gentle_pi_root/assets" ]; then
       echo "gentle-ai-bootstrap: gentle-pi did not install correctly" >&2
@@ -1615,7 +1637,9 @@ NODE
       "$agent_dir/agents/"*.md \
       "$agent_dir/chains/"*.md \
       "$agent_dir/gentle-ai/support/"*.md
-    node "${syncAgentRouting}" "$agent_dir" "${manifest}" "$personal_catalog"
+    judges_catalog=""
+    [ "$personal_judges" = 1 ] && judges_catalog="$personal_catalog"
+    node "${syncAgentRouting}" "$agent_dir" "${manifest}" "$judges_catalog"
 
     node "${mergeAppendSystem}" \
       "$agent_dir/APPEND_SYSTEM.md" \
@@ -1643,14 +1667,19 @@ NODE
     # reemplaza por un archivo real.
     config_name=mcp.json
     target_path="$agent_dir/$config_name"
-    if [ -L "$target_path" ]; then
+    if [ -e "$target_path" ] || [ -L "$target_path" ]; then
+      mkdir -p "$(dirname "$backup_dir/$config_name")"
+      if [ -L "$target_path" ]; then
+        # Respaldar el destino del symlink (una activación anterior lo apuntaba
+        # al store) antes de reemplazarlo por un archivo real.
+        readlink "$target_path" > "$backup_dir/$config_name.symlink-target" || true
+      fi
+      cp -L "$target_path" "$backup_dir/$config_name" 2>/dev/null || true
       rm -f "$target_path"
     fi
-    if [ -e "$target_path" ]; then
-      mkdir -p "$(dirname "$backup_dir/$config_name")"
-      cp "$target_path" "$backup_dir/$config_name"
-    fi
-    node "${mergeMcpConfig}" "$target_path" "$personal_catalog" "${nodejs}/bin/node" "${mcpOnDemand}"
+    mcp_catalog=""
+    [ "$personal_mcp_servers" = 1 ] && mcp_catalog="$personal_catalog"
+    node "${mergeMcpConfig}" "$target_path" "$mcp_catalog" "${nodejs}/bin/node" "${mcpOnDemand}"
 
     node "${mergeState}" "$state_path"
 

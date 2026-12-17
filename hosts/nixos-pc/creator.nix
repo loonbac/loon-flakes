@@ -33,7 +33,7 @@ in
 
   # Solo para esta app: `LD_LIBRARY_PATH` antepone rutas al cargador y hacerlo
   # global podría ensombrecer bibliotecas de otras aplicaciones. Se usa
-  # `overrides.settings`, la forma vigente de nix-flatpak: la forma corta que
-  # usa `gaming.nix` está deprecada y emite aviso al activar.
+  # `overrides.settings`, la forma vigente de nix-flatpak (la misma que usa
+  # `gaming.nix`).
   services.flatpak.overrides.settings."org.cutwire.Drift".Environment.LD_LIBRARY_PATH = nvidiaExtensionLibs;
 }

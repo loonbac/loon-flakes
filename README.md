@@ -145,8 +145,8 @@ nixos-generate-config --show-hardware-config > hosts/mi-pc/hardware-configuratio
 # 2. En hosts/mi-pc/default.nix: pon tu hostname, tu loon.username y qué
 #    áreas personales enciendes (todo apagado por defecto)
 # 3. En flake.nix, nixosConfigurations: añade "mi-pc" = mkHost "mi-pc" [ ];
-# 4. Si enciendes providers de Pi, crea TUS claves (solo-legibles-por-ti) en tu home:
-#    ~/.config/inception/api-key, ...
+# 4. Si enciendes providers de Pi, crea tu catálogo y TUS claves en tu home:
+#    ~/.config/loon/pi-personal.json (0600) y ~/.config/<provider>/api-key
 # 5. Instala: sudo nixos-rebuild switch --flake .#mi-pc
 ```
 
