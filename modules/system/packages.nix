@@ -1,7 +1,7 @@
 # Módulo "system/packages": catálogo de paquetes instalados a nivel de sistema
 # y los runtimes de desarrollo que consumen. No define configuración del
 # sistema: solo qué software global está disponible.
-{ lib, pkgs, helium-browser, vscode-insiders, antigravity-cli, antigravity-ide, port, loonLaunch, ... }:
+{ lib, pkgs, helium-browser, antigravity-cli, antigravity-ide, port, loonLaunch, ... }:
 let
   codexLatest = pkgs.writeShellApplication {
     name = "codex";
@@ -107,7 +107,6 @@ in
     # instalar la nueva no cambiaba nada porque nunca ganaba. Si alguna unidad
     # de sistema necesita el binario, se declara en esa unidad, no aquí.
     helium-browser
-    vscode-insiders
     antigravity-ide
     antigravity-cli
     grok-cli

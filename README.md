@@ -702,7 +702,7 @@ dejando el resto transparente.
   deja ajustarlo con la rueda del mouse. En el PC un servicio junta los cambios
   y sincroniza el valor real cada 30 segundos.
 - **Programas de todas las máquinas**: git, gh, btop, fastfetch, ghostty,
-  nodejs, helium-browser, vscode-insiders, equibop, fish, yazi,
+  nodejs, helium-browser, equibop, fish, yazi,
   mpvpaper/mpv, oh-my-posh, los programitas propios (niri-cycle, loon-launch,
   rebuild, mpvpaper-wallpaper, niri-backdrop), Gentle-AI, Engram, Pi,
   `gentle-ai-bootstrap`, `gentle-stack-update` y herramientas de diagnóstico.
@@ -733,10 +733,9 @@ dejando el resto transparente.
 |----------------------------|-------------------------------------------------|
 | `nixpkgs`                  | la base `nixos-26.05`                           |
 | `helium-browser`           | Helium Browser (no viene en nixpkgs)            |
-| `code-insiders-flake`      | VS Code Insiders (se actualiza a diario)       |
 
 **Programas que expone el flake**: `rebuild`, `loon-launch`, `niri-cycle`,
-`vscode-insiders`, `helium-browser`, `gentle-ai`, `engram`,
+`helium-browser`, `gentle-ai`, `engram`,
 `engram-update`, `pi`, `gentle-ai-bootstrap`, `gentle-stack-update`,
 `veadotube-mini` y `obs-pwvideo`.
 
