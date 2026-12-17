@@ -61,6 +61,7 @@ let
     personalPiProviders = config.loon.personal.piProviders;
     personalJudges = config.loon.personal.judges;
     personalMcpServers = config.loon.personal.mcpServers;
+    personalCatalogPath = "${config.loon.home}/.config/loon/pi-personal.json";
     gentleShellEnable = cfg.gentleShell.enable;
     gentleShellChannel = cfg.gentleShell.channel;
     gentleShellVersion = cfg.gentleShell.version;

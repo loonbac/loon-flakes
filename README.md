@@ -150,10 +150,11 @@ nixos-generate-config --show-hardware-config > hosts/mi-pc/hardware-configuratio
 # 5. Instala: sudo nixos-rebuild switch --flake .#mi-pc
 ```
 
-- Con `loon.personal.enable = false` (lo que trae la plantilla) obtienes el
-  sistema completo sin ningún dato de loonbac: ni su usuario, ni sus
-  providers, ni sus MCPs. Cada área se enciende por separado (`piProviders`,
-  `judges`, `mcpServers`) cuando copias esa área con tus propios archivos.
+- El catálogo personal de Pi (providers, jueces, MCP) ya **no vive en el repo**: se
+  lee en tiempo de activación desde `~/.config/loon/pi-personal.json` (fuera de
+  git, permisos 0600). Los hosts de loonbac ponen `loon.personal.enable = true`
+  explícitamente y el catálogo solo existe en su máquina; un clon sin ese archivo
+  no recibe ningún provider, judge ni MCP.
 - Si creas un host no registrado en `loon.knownHosts` sin poner tu
   `loon.username`, la evaluación falla con un mensaje que te dice exactamente
   qué personalizar. Es a propósito: mejor un error claro que instalar el
