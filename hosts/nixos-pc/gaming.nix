@@ -37,16 +37,8 @@ in
       "org.vinegarhq.Sober"
       "com.pokemmo.PokeMMO"
       "com.epicgames.launcher"
-      # OneLauncher (Polyfrost): no está en Flathub; se instala el bundle
-      # oficial del release con hash fijo.
-      (rec {
-        appId = "org.polyfrost.OneClient";
-        sha256 = "sha256-XofHHvY9gjg7YsUg/GJ3rxAT+/ZW0YigyALJuzCDt6g=";
-        bundle = builtins.fetchurl {
-          url = "https://github.com/Polyfrost/OneLauncher/releases/download/oneclient-2.15.0/OneClient_2.15.0_linux_x86_64.flatpak";
-          inherit sha256;
-        };
-      })
+      # OneLauncher (Polyfrost): no está en Flathub; bundle oficial del release.
+      (pkgs.callPackage ../../pkgs/oneclient { }).flatpak
     ]
     ++ lib.optionals config.hardware.nvidia.enabled [
       "runtime/org.freedesktop.Platform.GL.nvidia-${nvidiaFlatpakVer}/x86_64/1.4"
