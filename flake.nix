@@ -78,7 +78,6 @@
       engramLauncher = pkgs.callPackage ./pkgs/engram-launcher {
         inherit engramUpdater;
       };
-      gptFastModeShared = pkgs.callPackage ./pkgs/pi/gpt-fast-mode-shared { };
       piCompactionThreshold = pkgs.callPackage ./pkgs/pi-compaction-threshold { };
       gentleAiBootstrap = pkgs.callPackage ./pkgs/gentle-ai-bootstrap {
         inherit
@@ -87,7 +86,6 @@
           gentleAiLauncher
           gentleAiRuntimeUpdater
           engramLauncher
-          gptFastModeShared
           ;
       };
       gentleStackUpdate = pkgs.callPackage ./pkgs/gentle-stack-update {
@@ -232,7 +230,6 @@
         pi-ssh-clipboard = piSshClipboard;
         # `cargo` con el caché de artefactos por workspace (ver modules/programs/rust).
         cargo-target-cache = cargoTargetCache;
-        pi-gpt-fast-mode-shared = gptFastModeShared;
         gentle-ai-bootstrap = gentleAiBootstrap;
         gentle-stack-update = gentleStackUpdate;
         # Fork de Citron Neo con juego online mediante Nextendo Network.

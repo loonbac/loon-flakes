@@ -18,7 +18,6 @@
 , gentleAiRuntimeUpdater
 , engramLauncher
 
-, gptFastModeShared
 # Home del usuario principal: el módulo NixOS siempre lo pasa
 # explícito; el default conserva la máquina actual standalone.
 , loonHome ? null
@@ -205,111 +204,12 @@ let
     persona.mode = "neutral";
   };
 
-  # Keep replaced extensions managed long enough to remove them from existing
-  # settings.json files during the migration. Gentle Agents and Gentle Todo
-  # are built into the pinned gentle-pi main snapshot.
-  retiredPiPackageNames = [
-    # Plugin de Cline retirado (2026-11-04) por decisión del dueño: deja de
-    # exponer el proveedor `cline`. La fusión solo une listas, así que sin esta
-    # entrada el paquete sobreviviría en settings.packages en cada activación.
-    # Su predecesor `pi-cline-free` desapareció al migrar a npm; ambos nombres se
-    # retiran aquí para que la fusión borre cualquiera de los dos del JSON.
-    # OJO: el comando `cline` del PATH es otro producto (pkgs/cline-launcher, la
-    # CLI independiente) y no está afectado.
-    "cline-pi"
-    "pi-cline-free"
-    # Capa LOON retirada (2026-10-29): la UI personalizada y el hook de /fast
-    # dejan de cargarse. Sin esta lista sobrevivirian en settings.packages,
-    # porque la fusion solo une listas y nunca borra.
-    "better-claude-code-ui"
-    "pi-gpt-fast-mode-shared"
-    "better-claude-code-ui-live"
-    "pi-subagents-j0k3r"
-    "@tintinweb/pi-subagents"
-    "@juicesharp/rpiv-todo"
-    # gentle-pi ≥ 3.5.1 ya incluye `ask_user_question`/`ask_user_choice`; mantener
-    # el paquete externo provoca colisión de nombres de tool y rompe el arranque de `pi`.
-    "@juicesharp/rpiv-ask-user-question"
-    # Plugin Antigravity retirado (2026-11-18) por decisión del dueño. Esta
-    # entrada es imprescindible y debe quedarse: es lo único que borra
-    # `npm:pi-antigravity` de settings.packages en la próxima activación. La
-    # fusión solo une listas y nunca borra, así que sin este filtro Pi
-    # intentaría cargar un paquete que el bootstrap ya mueve al backup. El
-    # servicio antigravity-keeper salió con él: solo renovaba sus cuentas OAuth.
-    "pi-antigravity"
-    # gentle-ai ≥ 4.2.0 retira pi-mcp-adapter: Pi ≥ 0.99 trae MCP propio y el
-    # adaptador apagaba el MCP interno mientras estuvo instalado. Se mantiene en
-    # esta lista para que la fusión borre la entrada vieja de settings.json en
-    # la próxima activación.
-    "pi-mcp-adapter"
-    # Sondas de desarrollo que quedaron instaladas desde /tmp: volcaban el
-    # catálogo de modelos (coste y capacidades) al arrancar cada sesión. Su
-    # fuente vive en /tmp, así que al limpiarse quedan como paquete sin origen en
-    # settings.json; se retiran para que la fusión las borre y no vuelvan.
-    "pi-costdump"
-    "pi-full"
-    # Plugin de Mistral retirado (2026-11-21) por decisión del dueño: ya no
-    # tiene la suscripción. La fusión solo une listas, así que sin esta entrada
-    # el nombre del paquete sobreviviría en settings.packages en cada
-    # activación y Pi seguiría cargándolo.
-    # La entrada más reciente se guardó como ruta local absoluta
-    # (/home/loonbac/Proyectos/pi-loon/mistral-pi), y la fusión identifica una
-    # ruta por su último segmento (`packageName`), o sea `mistral-pi`, no el
-    # nombre del paquete. Por eso esta entrada necesita su propio retiro:
-    # sin él la ruta sobrevive en settings.packages y Pi sigue cargando el
-    # plugin retirado.
-    "pi-mistral-vibe-provider"
-    "mistral-pi"
-    # Guard de contexto Jev retirado (2026-12-06) por decisión del dueño. Sin
-    # esta entrada el nombre sobreviviría en settings.packages, porque la fusión
-    # solo une listas y nunca borra; ahí la ruta local se identifica por su
-    # último segmento, que es `pi-jev-context-guard`. Su fuente y el symlink del
-    # home se fueron con el paquete.
-    "pi-jev-context-guard"
-  ];
-
-  # Entradas de `extensions` que este repo escribió y ya no quiere. La fusión
-  # solo une listas, así que retirar una entrada exige filtrarla: sin esto,
-  # `-builtin:mcp` sobreviviría en el settings.json existente y Pi seguiría sin
-  # cargar su MCP interno.
-  #
-  # `-builtin:codemode` NO se retira aquí a propósito. gentle-pi sustituye el
-  # codemode builtin por su renderer compacto (extensions/quiet-tools.ts
-  # registra el codemode compacto) y, solo si el usuario acepta un prompt de una
-  # vez, escribe esa entrada para silenciar el aviso de Pi. Es una decisión del
-  # usuario sobre su propio settings.json: filtrarla la revierte en cada
-  # activación y hace que gentle-pi vuelva a preguntar. Codemode sigue activo
-  # igual, porque lo aporta gentle-pi.
-  retiredPiExtensions = [
-    "-builtin:mcp"
-    # `pi-codemode-forcer` retirado (2026-11-04): forzaba que todo el trabajo de
-    # ejecución pasara por codemode. Quitar su declaración no basta, porque la
-    # unión de listas del merge conservaría la entrada escrita por una
-    # activación anterior. El filtro es comparación exacta de cadena contra el
-    # JSON, sin acceso al sistema de ficheros, así que basta esta ruta aunque su
-    # store path se recolecte. `-builtin:codemode` NO se retira: es la entrada
-    # con la que el dueño silenció el aviso de gentle-pi, y codemode sigue
-    # funcionando porque lo aporta gentle-pi.
-    "/nix/store/3wqbih4hznkprq8pkn6is8ak8sbisjm6-codemode-forcer.ts"
-    # La entrada que declaraba el paquete local retirado: la unión de listas del
-    # merge la conservaría para siempre si no se filtra explícitamente.
-    "@HOME@/.local/share/loon-pi-packages/pi-cline-free"
-    # La entrada del paquete local retirado `mistral-pi`, tal como la
-    # declaraban las activaciones anteriores. Va con `@HOME@` literal porque eso
-    # es lo que ellas escribieron: el merge no expande el home en `extensions`
-    # (solo `sourceIdentity`/`expandHome` lo hacen para `packages`), y la
-    # comparación del filtro es exacta contra el JSON. El mismo criterio que la
-    # entrada anterior.
-    "@HOME@/Proyectos/pi-loon/mistral-pi"
-  ];
-
   manifest = writeText "gentle-ai-manifest.json" (builtins.toJSON {
     inherit
       corePiPackages
       localPiPackages
       piPackages
       piPackageNames
-      retiredPiExtensions
       piSettings
       piModelProviders
       subagentModelProfiles
@@ -317,7 +217,7 @@ let
       gentleFallbacks
       gentlePortableConfig
       ;
-    managedPiPackageNames = piPackageNames ++ retiredPiPackageNames;
+    managedPiPackageNames = piPackageNames;
   });
 
   coreSources = writeText "gentle-core-sources.json" (builtins.toJSON {
@@ -448,7 +348,6 @@ let
     // La configuración portable del flake es autoritativa. Credenciales,
     // modelos descubiertos y sesiones viven en archivos separados.
     const existingExtensions = Array.isArray(settings.extensions) ? settings.extensions : [];
-    const retiredExtensions = new Set(manifest.retiredPiExtensions ?? []);
     Object.assign(settings, manifest.piSettings);
     // Una entrada retirada tiene que desaparecer, no solo dejar de declararse:
     // la unión conserva lo que escribió una activación anterior, así que se
@@ -473,7 +372,6 @@ let
       ...existingExtensions,
       ...declaredExtensions,
     ]))
-      .filter((entry) => !retiredExtensions.has(entry))
       .filter((entry) => {
         const managed = declaredByBasename.get(managedName(entry));
         return managed === undefined || managed === entry;
@@ -1127,7 +1025,6 @@ writeShellApplication {
     repo_dir="''${GENTLE_AI_NIXOS_REPO:-$HOME/.nixos}"
     npm_prefix="''${PI_NPM_PREFIX:-$HOME/.local/share/loon-pi/npm-prefix}"
     mutable_pi="$npm_prefix/bin/pi"
-    backup_dir="$agent_dir/backups/nix-gentle-ai/$(date +%Y%m%d%H%M%S)"
     core_sources_state="$agent_dir/nix/gentle-core-sources.json"
     core_observed_state="$agent_dir/nix/gentle-core-observed.json"
     engram_install_root="''${ENGRAM_INSTALL_ROOT:-$HOME/.local/share/loon-engram}"
@@ -1308,8 +1205,7 @@ writeShellApplication {
     pi_fd="$agent_dir/bin/fd"
     if [ ! -L "$pi_fd" ] || [ "$(readlink -f "$pi_fd" || true)" != "${fd}/bin/fd" ]; then
       if [ -e "$pi_fd" ] || [ -L "$pi_fd" ]; then
-        mkdir -p "$backup_dir/bin"
-        mv "$pi_fd" "$backup_dir/bin/fd"
+        rm -f "$pi_fd"
       fi
       ln -s "${fd}/bin/fd" "$pi_fd"
     fi
@@ -1322,12 +1218,10 @@ writeShellApplication {
       legacy_pi_bin="$legacy_pi_prefix/bin/pi"
       legacy_pi_package="$legacy_pi_prefix/lib/node_modules/@earendil-works/pi-coding-agent"
       if [ -e "$legacy_pi_bin" ] || [ -L "$legacy_pi_bin" ]; then
-        mkdir -p "$backup_dir/legacy-pi/bin"
-        mv "$legacy_pi_bin" "$backup_dir/legacy-pi/bin/pi"
+        rm -f "$legacy_pi_bin"
       fi
       if [ -e "$legacy_pi_package" ] || [ -L "$legacy_pi_package" ]; then
-        mkdir -p "$backup_dir/legacy-pi/lib/node_modules/@earendil-works"
-        mv "$legacy_pi_package" "$backup_dir/legacy-pi/lib/node_modules/@earendil-works/pi-coding-agent"
+        rm -rf "$legacy_pi_package"
       fi
     fi
 
@@ -1350,8 +1244,7 @@ writeShellApplication {
         resolved="$(readlink -f "$destination" || true)"
         case "$resolved" in
           /nix/store/*-loon-gentle-pi-stack-*)
-            mkdir -p "$(dirname "$backup_dir/store-links/$package_name")"
-            mv "$destination" "$backup_dir/store-links/$package_name"
+            rm -f "$destination"
             ;;
         esac
       fi
@@ -1372,8 +1265,7 @@ writeShellApplication {
         return
       fi
       if [ -e "$destination" ] || [ -L "$destination" ]; then
-        mkdir -p "$backup_dir/skills"
-        mv "$destination" "$backup_dir/skills/$skill_name"
+        rm -rf "$destination"
       fi
       ln -s "$source" "$destination"
     }
@@ -1407,39 +1299,24 @@ writeShellApplication {
       if [ -L "$retired_destination" ]; then
         rm -f "$retired_destination"
       elif [ -e "$retired_destination" ]; then
-        mkdir -p "$backup_dir/extensions"
-        mv "$retired_destination" "$backup_dir/extensions/$retired_extension"
+        rm -f "$retired_destination"
       fi
     done
 
     rm -f "$agent_dir/extensions/loon-antigravity-quota-fallback.ts"
 
-    # Remove the replaced subagent/todo implementations from the mutable Pi
-    # tree. Keep them recoverable in the same backup area used for migrations.
-    retire_package() {
-      package_name="$1"
-      destination="$npm_node_modules/$package_name"
-      if [ -e "$destination" ] || [ -L "$destination" ]; then
-        mkdir -p "$(dirname "$backup_dir/$package_name")"
-        mv "$destination" "$backup_dir/$package_name"
-      fi
-    }
-    retire_package "pi-subagents-j0k3r"
-    retire_package "@tintinweb/pi-subagents"
-    retire_package "@juicesharp/rpiv-todo"
-    # Pi ≥ 0.99 trae MCP propio y gentle-ai retira el adaptador, así que su
-    # árbol deja de declararse y sale del camino mutable (recuperable desde el
-    # backup de esta activación si algún día se reinstala a mano).
-    retire_package "pi-mcp-adapter"
-    # Plugin Antigravity retirado (2026-11-18): su árbol mutable sale del camino
-    # de carga y queda recuperable desde el backup de esta activación. No basta
-    # con dejar de declararlo, porque la instalación anterior seguiría en
-    # node_modules y Pi la cargaría igual.
-    retire_package "pi-antigravity"
+    # Paquetes retirados en versiones anteriores: se borran del árbol mutable
+    # (ya no se guardan copias de respaldo).
+    [ -n "$npm_node_modules" ] || return 1
+    for retired_package in \
+      pi-subagents-j0k3r \
+      @tintinweb/pi-subagents \
+      @juicesharp/rpiv-todo \
+      pi-mcp-adapter \
+      pi-antigravity; do
+      rm -rf "''${npm_node_modules:?}/$retired_package"
+    done
     rm -rf "$local_package_root/pi-antigravity-alt"
-    # El guard de contexto Jev se enlazaba en el home desde el flake. Al
-    # retirarlo su enlace queda colgando de un store path que ya nada
-    # mantiene vivo, así que se borra aquí como el resto de restos locales.
     rm -f "$local_package_root/pi-jev-context-guard"
     rm -f "$agent_dir/commandcode-models.json"
     rm -f "$agent_dir/state/antigravity-quota-fallback.json"
@@ -1449,8 +1326,7 @@ writeShellApplication {
     retire_binary() {
       legacy_path="$1"
       if [ -e "$legacy_path" ] || [ -L "$legacy_path" ]; then
-        mkdir -p "$backup_dir/legacy-binaries"
-        mv "$legacy_path" "$backup_dir/legacy-binaries/$(basename "$legacy_path")"
+        rm -f "$legacy_path"
       fi
     }
     retire_binary "$HOME/go/bin/gentle-ai"
@@ -1467,8 +1343,7 @@ writeShellApplication {
     dev_binary_config="$HOME/.pi/gentle-ai/dev-binary.json"
     if [ "$managed_shell_channel" != "main" ] \
       && { [ -e "$dev_binary_config" ] || [ -L "$dev_binary_config" ]; }; then
-      mkdir -p "$backup_dir/gentle-ai"
-      mv "$dev_binary_config" "$backup_dir/gentle-ai/dev-binary.json"
+      rm -f "$dev_binary_config"
     fi
 
     settings_path="$agent_dir/settings.json"
@@ -1658,11 +1533,7 @@ NODE
     # declara. Se mueve al backup (nunca se borra) para poder restaurarlo si
     # algún día se reinstala el adaptador a mano.
     for retired_state_name in mcp-adapter.json mcp-cache.json mcp-project-approvals.json; do
-      retired_state_path="$agent_dir/$retired_state_name"
-      if [ -e "$retired_state_path" ] || [ -L "$retired_state_path" ]; then
-        mkdir -p "$backup_dir/pi-mcp-adapter"
-        mv "$retired_state_path" "$backup_dir/pi-mcp-adapter/$retired_state_name"
-      fi
+      rm -f "$agent_dir/$retired_state_name"
     done
 
     # mcp.json es el único config de MCP de usuario que Pi lee por sí mismo.
@@ -1672,13 +1543,6 @@ NODE
     config_name=mcp.json
     target_path="$agent_dir/$config_name"
     if [ -e "$target_path" ] || [ -L "$target_path" ]; then
-      mkdir -p "$(dirname "$backup_dir/$config_name")"
-      if [ -L "$target_path" ]; then
-        # Respaldar el destino del symlink (una activación anterior lo apuntaba
-        # al store) antes de reemplazarlo por un archivo real.
-        readlink "$target_path" > "$backup_dir/$config_name.symlink-target" || true
-      fi
-      cp -L "$target_path" "$backup_dir/$config_name" 2>/dev/null || true
       rm -f "$target_path"
     fi
     mcp_catalog=""
