@@ -47,12 +47,47 @@ let
         #    depende de lo publicado por NixOS. Si no hay red, no rompe nada.
         apps_out="$(${nixosUpdates}/bin/nixos-updates apps-apply 2>&1 || true)"
         echo "$apps_out"
-        # Kernel CachyOS-EAC: pide confirmacion en terminal (toca Secure Boot).
-        ${nixosUpdates}/bin/nixos-updates kernel-apply || true
         apps_changed=0
         case "$apps_out" in
           *"actualizado a "*|*"apps actualizadas"* ) apps_changed=1 ;;
         esac
+
+        # 1b) Kernel CachyOS-EAC: se aplica solo (ya no pregunta), pero si
+        #     algo falla se revierte sources.json y se sigue con lo demas.
+        kernel_snapshot="$(${pkgs.coreutils}/bin/mktemp /tmp/cachyos-eac-sources.XXXXXX.json)"
+        ${pkgs.coreutils}/bin/cp -f "$FLAKE_DIR/pkgs/cachyos-eac/sources.json" "$kernel_snapshot"
+        kernel_ok=1
+        if ! kernel_out="$(${nixosUpdates}/bin/nixos-updates kernel-apply --yes 2>&1)"; then
+          kernel_ok=0
+        fi
+        echo "$kernel_out"
+        eval_err="$(${pkgs.coreutils}/bin/mktemp /tmp/cachyos-eac-eval.XXXXXX.err)"
+        if [ "$kernel_ok" -eq 1 ]; then
+          # Verificar que la configuracion evalua con el kernel nuevo antes
+          # de darla por buena (hashes, modulo nvidia, modDirVersion...).
+          if ! ${pkgs.nix}/bin/nix eval --raw "$FLAKE_DIR#nixosConfigurations.$HOST.config.system.build.toplevel.drvPath" \
+              > /dev/null 2>"$eval_err"; then
+            kernel_ok=0
+          fi
+        fi
+        if [ "$kernel_ok" -eq 0 ]; then
+          ${pkgs.coreutils}/bin/cp -f "$kernel_snapshot" "$FLAKE_DIR/pkgs/cachyos-eac/sources.json"
+          echo
+          echo "ERROR: la actualizacion del kernel CachyOS-EAC fallo; se revirtio sources.json."
+          echo "--------------------------------------------------------------------"
+          echo "$kernel_out"
+          if [ -s "$eval_err" ]; then
+            ${pkgs.coreutils}/bin/cat "$eval_err"
+          fi
+          echo "--------------------------------------------------------------------"
+          echo "El resto de la actualizacion (apps y nixpkgs) continua."
+          echo
+        else
+          case "$kernel_out" in
+            *"actualizado a"*|*"actualizada a"*) apps_changed=1 ;;
+          esac
+        fi
+        ${pkgs.coreutils}/bin/rm -f "$kernel_snapshot" "$eval_err"
         # 2) Nixpkgs: antes de mover el lock se comprueba que lo que trae la
         #    actualización tenga binario publicado; si no, no se aplica nada de
         #    nixpkgs y se informa qué falta. "rebuild update force" lo saltea.
