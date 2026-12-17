@@ -40,8 +40,7 @@ PLUMBING = [
 # Se comparan contra el nombre de la DERIVACIÓN, no del paquete: varios crean
 # derivaciones intermedias (`*-unwrapped-*`, `*.tar.xz`). Ojo:
 # linux-*-modules y rustc-* no van aquí; deben seguir bloqueando (Hydra los
-# publica con retraso). mpvpaper SÍ va: pkgs/mpvpaper-fixed le cambia src y
-# version, así que ese hash nunca existirá en cache.nixos.org.
+# publica con retraso).
 THIRD_PARTY = [
     r"antigravity", r"^loon-", r"^loon$", r"citron",
     r"veadotube-mini", r"^obs-", r"^wrapped-obs-",
@@ -50,7 +49,6 @@ THIRD_PARTY = [
     r"equibop", r"pear-desktop", r"cargo-target-cache", r"anydesk",
     r"google-chrome", r"^port-", r"lanzaboote", r"lzbt", r"^steam",
     r"win11osx-cursor", r"mpv-with-scripts", r"heroic",
-    r"^mpvpaper",
 ]
 
 TRANSIENT = re.compile(
