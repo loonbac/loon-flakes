@@ -3,6 +3,7 @@
 # sistema: solo qué software global está disponible.
 { lib, pkgs, helium-browser, antigravity-cli, antigravity-ide, port, loonLaunch, ... }:
 let
+  accentWallpaper = pkgs.callPackage ../../pkgs/accent-wallpaper { };
   codexLatest = pkgs.writeShellApplication {
     name = "codex";
     runtimeInputs = [ pkgs.nodejs ];
@@ -153,7 +154,7 @@ in
     mpvpaper
     mpv
     # Acento dinámico: extrae el color del wallpaper para niri/loon-bar.
-    (pkgs.callPackage ../../pkgs/accent-wallpaper { })
+    accentWallpaper
     ffmpeg
     # Separación local de voces con RoFormer/CUDA. Los pesos quedan fuera del
     # store, en ~/Proyectos/separador-vocal/modelos, y se cargan sólo al usarlo.
@@ -161,11 +162,11 @@ in
     imagemagick
     # Script para gestionar el fondo animado (Super+B en niri).
     (pkgs.callPackage ../../pkgs/mpvpaper-wallpaper {
-      accent-wallpaper = pkgs.callPackage ../../pkgs/accent-wallpaper { };
+      accent-wallpaper = accentWallpaper;
     })
     # Script para el fondo estático del backdrop (awww, transiciones animadas).
     (pkgs.callPackage ../../pkgs/niri-backdrop {
-      accent-wallpaper = pkgs.callPackage ../../pkgs/accent-wallpaper { };
+      accent-wallpaper = accentWallpaper;
     })
     # Daemon de wallpapers con transiciones animadas (usado por niri-backdrop).
     awww

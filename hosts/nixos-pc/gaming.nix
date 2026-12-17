@@ -19,10 +19,9 @@ let
 in
 {
   programs.gamemode.enable = true;
-  # Aurora sustituye al cliente Steam. Su motor de Valve (steamclient/Proton)
-  # se provee de forma privada; no se instala el cliente `steam`.
+  # Aurora: cliente de juegos nativo en Rust.
   programs.aurora.enable = true;
-  # Lo que aportaba programs.steam.enable y Aurora necesita para Proton/mandos:
+  # Motor de Valve privado de Aurora (Proton/Steamworks) y mandos:
   hardware.graphics.enable32Bit = true;
   services.pipewire.alsa.support32Bit = true;
   hardware.steam-hardware.enable = true;
