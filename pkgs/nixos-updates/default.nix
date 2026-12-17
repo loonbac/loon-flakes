@@ -404,6 +404,9 @@ def format_time(timestamp):
 
 STATUS_PREFIX = "Estado: "
 
+# Nombres de apps locales que se anuncian aunque NixOS no publique binarios.
+APP_PREFIXES = ("Aurora ", "OneClient ", "obs-", "Kernel CachyOS ")
+
 def load_gate(cache_dir):
     try:
         return json.loads((cache_dir / "gate.json").read_text())
@@ -466,17 +469,42 @@ def record_applicability(cache_dir, code):
     if applicable:
         status = STATUS_PREFIX + "aplicable, ejecuta 'rebuild update'."
     else:
-        status = STATUS_PREFIX + "NO aplicable todavia. NixOS aun no publica: %s." % format_blockers(gate)
+        # Nada de nixpkgs se puede aplicar aun: el resumen no debe anunciar
+        # esas versiones como disponibles. Se deja solo lo de apps locales y
+        # una nota de que NixOS aun no publica.
+        kept = []
+        kept_versions = 0
+        for line in body.splitlines():
+            # lineas de versiones con " → ": conservar solo apps locales (las
+            # demas son nixpkgs y aun no son aplicables)
+            if " → " in line:
+                if not any(line.lstrip().startswith(prefix) for prefix in APP_PREFIXES):
+                    continue
+                kept_versions += 1
+                kept.append(line)
+                continue
+            if "actualizacion" in line and "disponible" in line:
+                continue  # se reescribe abajo con el conteo real
+            if line.strip() == "Ejecuta 'rebuild update' para aplicar.":
+                continue
+            kept.append(line)
+        body = "\n".join(kept).rstrip("\n")
+        if kept_versions:
+            noun = "actualizacion aplicable (apps locales)" if kept_versions == 1 else "actualizaciones aplicables (apps locales)"
+            body += "\n\n%d %s." % (kept_versions, noun)
+        else:
+            body += "\n\nNo hay actualizaciones aplicables todavia."
+        status = STATUS_PREFIX + "NixOS aun no publica los binarios de la ultima version: %s." % format_blockers(gate)
     atomic_write(applicable_file, ("1" if applicable else "0") + "\n")
     atomic_write(summary_file, body + "\n" + status + "\n")
     print(status)
 
 def pending_count(cache_dir):
-    """Versiones que se pueden anunciar.
+    """Versiones que se pueden anunciar como pendientes de aplicar.
 
-    Si el gate ya midió y no deja aplicar ninguna, no hay nada pendiente de
-    nixpkgs: la barra y el banner se comportan como "al día" y el detalle de
-    qué falta queda en el tooltip y en el resumen. Las apps locales (Aurora,
+    Si el gate ya midió y no deja aplicar nada de nixpkgs, esas versiones no
+    se anuncian como pendientes: la barra y el banner solo cuentan lo que de
+    verdad se puede aplicar ya. Las apps locales (Aurora, OneClient, kernel,
     ...) no dependen de los binarios de NixOS y se cuentan siempre.
     """
     count = read_int(cache_dir / "count")
@@ -517,9 +545,9 @@ def bar_status(cache_dir):
             alt = "has-updates" if pending > 0 else "updated"
         text = str(pending) if pending > 0 else ""
         if blocked:
-            lines.append("Sin actualizaciones aplicables.")
-            lines.append("\n%d anunciadas, ninguna publicada todavia. NixOS aun no publica: %s"
-                         % (count, format_blockers(load_gate(cache_dir))))
+            lines.append("No hay actualizaciones aplicables todavia.")
+            lines.append("\nNixOS aun no publica los binarios de la ultima version: %s"
+                         % format_blockers(load_gate(cache_dir)))
         elif summary:
             lines.append(summary)
         else:
