@@ -698,6 +698,32 @@ def main():
                     return asset.get("browser_download_url")
             return None
 
+        def hash_for(entry, url, release, version):
+            """Calcula el hash como lo haría nix para esa fuente.
+
+            - unpack: farma `nix store prefetch-file --unpack` (tarballs de GitHub)
+            - deb: el .deb se descarga tal cual (no se desempaqueta)
+            - rev: el tarball de un tag se desempaqueta, pero el repo usa
+              fetchFromGitHub (hash de la carpeta Nix del archivo)
+            """
+            mode = entry.get("source", "file")
+            # Para releases con .deb y también para url directa
+            target = url
+            if mode == "rev":
+                # URL de tarball de GitHub: el hash de fetchFromGitHub es el
+                # de la carpeta sin entorno (NIX_STORE_DIR correcto con nix-hash)
+                target = "https://github.com/%s/archive/refs/tags/%s.tar.gz" % (
+                    entry["repo"], release.get("tag_name", version))
+            args = ["nix", "store", "prefetch-file", "--json"]
+            if mode in ("rev", "unpack"):
+                args.append("--unpack")
+            args.append(target)
+            result = subprocess.run(args, capture_output=True, text=True, timeout=900)
+            if result.returncode != 0:
+                return "", result.stderr.strip()[-300:]
+            prepared = json.loads(result.stdout)
+            return prepared.get("hash", ""), ""
+
         changed = 0
         for entry in json.loads(registry_path.read_text()):
             name = entry.get("name", "?")
@@ -715,17 +741,9 @@ def main():
                 print("%s: la release %s no trae %s" % (name, version, entry["asset"]), file=sys.stderr)
                 continue
             print("%s %s -> %s: descargando %s" % (name, current, version, url))
-            result = subprocess.run(
-                ["nix", "store", "prefetch-file", "--json", url],
-                capture_output=True, text=True, timeout=600,
-            )
-            if result.returncode != 0:
-                print("%s: no se pudo calcular el hash: %s" % (name, result.stderr.strip()[-300:]), file=sys.stderr)
-                continue
-            prepared = json.loads(result.stdout)
-            new_hash = prepared.get("hash", "")
+            new_hash, err = hash_for(entry, url, release, version)
             if not new_hash:
-                print("%s: prefetch sin hash" % name, file=sys.stderr)
+                print("%s: no se pudo calcular el hash: %s" % (name, err), file=sys.stderr)
                 continue
 
             # Reescribir versión
@@ -746,6 +764,34 @@ def main():
             updated_hash = re.sub(entry["hashRegex"], new_line, hash_text, count=1)
             if updated_hash != hash_text:
                 hash_file.write_text(updated_hash)
+
+            # Para paquetes que fijan un `rev` (obs-pwvideo): el rev es el
+            # commit del tag de la release.
+            if entry.get("source") == "rev":
+                commit = ""
+                try:
+                    req = urllib.request.Request(
+                        "https://api.github.com/repos/%s/git/ref/tags/%s" % (entry["repo"], release.get("tag_name", version)),
+                        headers={"Accept": "application/vnd.github+json", "User-Agent": "nixos-updates"},
+                    )
+                    with urllib.request.urlopen(req, timeout=15) as resp:
+                        ref = json.loads(resp.read().decode())
+                    commit = ref.get("object", {}).get("sha", "")
+                    if ref.get("object", {}).get("type") == "tag":
+                        # tag anotado: resolver a commit
+                        req2 = urllib.request.Request(
+                            ref["object"]["url"],
+                            headers={"Accept": "application/vnd.github+json", "User-Agent": "nixos-updates"},
+                        )
+                        with urllib.request.urlopen(req2, timeout=15) as resp2:
+                            commit = json.loads(resp2.read().decode()).get("object", {}).get("sha", commit)
+                except Exception as exc:
+                    print("%s: no se pudo resolver el commit del tag: %s" % (name, exc), file=sys.stderr)
+                if commit and entry.get("revRegex"):
+                    hash_text = hash_file.read_text()
+                    updated = re.sub(entry["revRegex"], 'rev = "%s"' % commit, hash_text, count=1)
+                    if updated != hash_text:
+                        hash_file.write_text(updated)
             print("%s actualizado a %s (%s)" % (name, version, new_hash))
             changed += 1
         print("apps-apply: %d apps actualizadas" % changed)
@@ -1027,10 +1073,25 @@ if __name__ == "__main__":
         # que una versión nueva de Aurora aparezca sin esperar a un cambio.
         echo -e "\033[35m󰊠\033[0m Comprobando apps locales..."
         CURRENT_STEP="comprobación de apps locales"
-        aurora_local="$(${pkgs.nix}/bin/nix eval --raw "$FLAKE_CACHE#packages.x86_64-linux.aurora.version" 2>> "$RUN_LOG" || true)"
+        # La versión local se lee del propio recetario (o ./version), sin eval
+        # del flake: así funciona también para paquetes que no están exportados.
+        version_from_file() {
+          if [ -f "$1/version" ]; then
+            tr -d '\n' < "$1/version"
+          else
+            ${pkgs.gnugrep}/bin/grep -oE 'version = "[^"]+"' "$1/default.nix" | head -n1 | ${pkgs.gnused}/bin/sed -E 's/version = "([^"]+)"/\1/'
+          fi
+        }
+        aurora_local="$(version_from_file "$FLAKE_CACHE/pkgs/aurora" 2>> "$RUN_LOG" || true)"
         ${pkgs.python3}/bin/python3 ${pythonScript} apps "Aurora" "mollie2999/Aurora" "$aurora_local" "v" >> "$RUN_LOG" 2>&1 || true
         oneclient_local="$(tr -d '\n' < "$FLAKE_CACHE/pkgs/oneclient/version" 2>> "$RUN_LOG" || true)"
         ${pkgs.python3}/bin/python3 ${pythonScript} apps "OneClient" "Polyfrost/OneLauncher" "$oneclient_local" "oneclient-" >> "$RUN_LOG" 2>&1 || true
+        pwvideo_local="$(version_from_file "$FLAKE_CACHE/pkgs/obs-pwvideo" 2>> "$RUN_LOG" || true)"
+        ${pkgs.python3}/bin/python3 ${pythonScript} apps "obs-pwvideo" "hoshinolina/obs-pwvideo" "$pwvideo_local" "" >> "$RUN_LOG" 2>&1 || true
+        aitum_local="$(version_from_file "$FLAKE_CACHE/pkgs/obs-aitum-vertical" 2>> "$RUN_LOG" || true)"
+        ${pkgs.python3}/bin/python3 ${pythonScript} apps "obs-aitum-vertical" "Aitum/obs-vertical-canvas" "$aitum_local" "" >> "$RUN_LOG" 2>&1 || true
+        audiomonitor_local="$(version_from_file "$FLAKE_CACHE/pkgs/obs-audio-monitor" 2>> "$RUN_LOG" || true)"
+        ${pkgs.python3}/bin/python3 ${pythonScript} apps "obs-audio-monitor" "exeldro/obs-audio-monitor" "$audiomonitor_local" "" >> "$RUN_LOG" 2>&1 || true
 
         # Si ambos árboles son idénticos a los del último éxito, no es
         # necesario volver a evaluar sus listas de paquetes.
