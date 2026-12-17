@@ -295,6 +295,8 @@ if __name__ == "__main__":
       packages
   '';
 
+  appsRegistry = ./apps.json;
+
   pythonScript = pkgs.writeText "nixos-updates-formatter.py" ''
 import json
 import os
@@ -647,6 +649,108 @@ def main():
                 pass
             atomic_write(cache_dir / "apps-count", "0\n")
 
+    elif mode == "apps-apply":
+        # Aplica las versiones nuevas detectadas: reescribe versión y hash en el
+        # repo local. Uso: apps-apply <repo-dir> <apps.json>
+        repo_dir = Path(sys.argv[2]) if len(sys.argv) > 2 else Path(".")
+        registry_path = Path(sys.argv[3]) if len(sys.argv) > 3 else None
+        if registry_path is None or not registry_path.is_file():
+            print("apps-apply: falta el registro de apps", file=sys.stderr)
+            sys.exit(2)
+        import re
+        import subprocess
+        import urllib.request
+
+        def current_version(entry):
+            target = repo_dir / entry["versionFile"]
+            try:
+                text = target.read_text()
+            except OSError:
+                return ""
+            match = re.search(entry["versionRegex"], text, re.M)
+            return match.group(1) if match else ""
+
+        def latest_release(entry):
+            req = urllib.request.Request(
+                "https://api.github.com/repos/%s/releases?per_page=30" % entry["repo"],
+                headers={"Accept": "application/vnd.github+json", "User-Agent": "nixos-updates"},
+            )
+            with urllib.request.urlopen(req, timeout=15) as resp:
+                data = json.loads(resp.read().decode())
+            releases = [r for r in data if not r.get("prerelease") and not r.get("draft")]
+            if not releases:
+                return None, None
+            release = releases[0]
+            tag = str(release.get("tag_name", ""))
+            prefix = entry.get("tagPrefix", "")
+            if prefix and tag.startswith(prefix):
+                version = tag[len(prefix):]
+            elif tag.startswith("v"):
+                version = tag[1:]
+            else:
+                version = tag
+            return version, release
+
+        def asset_url(entry, release, version):
+            wanted = entry["asset"].format(version=version)
+            for asset in release.get("assets") or []:
+                if asset.get("name") == wanted:
+                    return asset.get("browser_download_url")
+            return None
+
+        changed = 0
+        for entry in json.loads(registry_path.read_text()):
+            name = entry.get("name", "?")
+            current = current_version(entry)
+            try:
+                version, release = latest_release(entry)
+            except Exception as exc:
+                print("%s: sin respuesta (%s)" % (name, exc), file=sys.stderr)
+                continue
+            if not version or version == current:
+                print("%s al dia (%s)" % (name, current))
+                continue
+            url = asset_url(entry, release, version)
+            if not url:
+                print("%s: la release %s no trae %s" % (name, version, entry["asset"]), file=sys.stderr)
+                continue
+            print("%s %s -> %s: descargando %s" % (name, current, version, url))
+            result = subprocess.run(
+                ["nix", "store", "prefetch-file", "--json", url],
+                capture_output=True, text=True, timeout=600,
+            )
+            if result.returncode != 0:
+                print("%s: no se pudo calcular el hash: %s" % (name, result.stderr.strip()[-300:]), file=sys.stderr)
+                continue
+            prepared = json.loads(result.stdout)
+            new_hash = prepared.get("hash", "")
+            if not new_hash:
+                print("%s: prefetch sin hash" % name, file=sys.stderr)
+                continue
+
+            # Reescribir versión
+            version_file = repo_dir / entry["versionFile"]
+            text = version_file.read_text()
+            if entry["versionFile"].endswith("/version"):
+                version_file.write_text(version + "\n")
+            else:
+                updated = re.sub(entry["versionRegex"], lambda m: m.group(0).replace(current, version), text, count=1)
+                if updated == text:
+                    updated = text.replace('version = "%s"' % current, 'version = "%s"' % version, 1)
+                version_file.write_text(updated)
+
+            # Reescribir hash(es)
+            hash_file = repo_dir / entry["hashFile"]
+            hash_text = hash_file.read_text()
+            new_line = 'hash = "%s"' % new_hash
+            updated_hash = re.sub(entry["hashRegex"], new_line, hash_text, count=1)
+            if updated_hash != hash_text:
+                hash_file.write_text(updated_hash)
+            print("%s actualizado a %s (%s)" % (name, version, new_hash))
+            changed += 1
+        print("apps-apply: %d apps actualizadas" % changed)
+        sys.exit(0 if changed >= 0 else 1)
+
     elif mode == "applicability":
         record_applicability(cache_dir, sys.argv[2] if len(sys.argv) > 2 else "")
 
@@ -973,6 +1077,12 @@ if __name__ == "__main__":
         if [ -f "$CACHE_DIR/summary.txt" ]; then
           cat "$CACHE_DIR/summary.txt"
         fi
+        ;;
+
+      apps-apply|--apps-apply)
+        # Reescribe versión y hash de las apps locales con su última release.
+        CURRENT_STEP="aplicación de apps locales"
+        ${pkgs.python3}/bin/python3 ${pythonScript} apps-apply "$FLAKE_DIR" ${appsRegistry}
         ;;
 
       gate|--gate|-g)
