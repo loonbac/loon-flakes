@@ -627,13 +627,15 @@ def main():
         # el resumen anterior: la re-medición la reemplaza, y el atajo de "sin
         # cambios" (que no re-mide si ya era aplicable) la mantiene.
         previous_status = ""
-        if summary_file.exists():
+        if count > 0 and summary_file.exists():
             for line in summary_file.read_text().splitlines():
                 if line.startswith(STATUS_PREFIX):
                     previous_status = line
                     break
         summary_content = "\n".join(lines) + "\n"
-        if previous_status:
+        # Si ya no hay nada pendiente, el estado viejo ("NixOS aun no publica")
+        # sobra: se limpia para no anunciar un bloqueo que ya no existe.
+        if previous_status and count > 0:
             summary_content += previous_status + "\n"
         atomic_write(summary_file, summary_content)
         print("Parsed %d updates." % count)
