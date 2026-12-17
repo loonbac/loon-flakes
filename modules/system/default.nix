@@ -64,6 +64,18 @@
   # ---- Configuración de Nix (Flakes y CLI moderno) ----
   nix.settings.experimental-features = [ "nix-command" "flakes" ];
 
+  # ---- Suavizar el I/O durante las actualizaciones ----
+  # El daemon de Nix hace las descargas y escribe en /nix/store. Con clase
+  # `idle` y prioridad 7 (la más baja) el disco solo lo usa cuando ninguna
+  # otra cosa lo necesita: el sistema sigue respondiendo mientras actualiza.
+  nix.daemonIOSchedClass = "best-effort";
+  nix.daemonIOSchedPriority = 7;
+  nix.daemonCPUSchedPolicy = "batch";
+  # Menos descargas simultáneas: por defecto Nix abre 25 conexiones y pide
+  # 16 sustituciones a la vez, lo que satura disco y red en una SSD SATA.
+  nix.settings.http-connections = 8;
+  nix.settings.max-substitution-jobs = 4;
+
   # ---- Optimización del store (deduplicación por hard links) ----
   # `auto-optimise-store` deduplica los archivos idénticos que aparecen en un
   # store path nuevo, en el momento de construirlo. `optimise` recorre el store
