@@ -4,6 +4,7 @@
     "repo": "mollie2999/Aurora",
     "tagPrefix": "v",
     "asset": "Aurora-Linux-x86_64.tar.gz",
+    "source": "file",
     "versionFile": "pkgs/aurora/default.nix",
     "versionRegex": "version = \"([^\"]+)\"",
     "hashFile": "pkgs/aurora/default.nix",
@@ -14,9 +15,44 @@
     "repo": "Polyfrost/OneLauncher",
     "tagPrefix": "oneclient-",
     "asset": "OneClient_{version}_linux_x86_64.flatpak",
+    "source": "file",
     "versionFile": "pkgs/oneclient/version",
     "versionRegex": "^(\\S+)\\s*$",
     "hashFile": "pkgs/oneclient/default.nix",
+    "hashRegex": "hash = \"sha256-[^\"]+\""
+  },
+  {
+    "name": "obs-pwvideo",
+    "repo": "hoshinolina/obs-pwvideo",
+    "tagPrefix": "",
+    "asset": "obs-pwvideo-{version}-x86_64-linux-gnu.deb",
+    "source": "rev",
+    "versionFile": "pkgs/obs-pwvideo/default.nix",
+    "versionRegex": "version = \"([^\"]+)\"",
+    "hashFile": "pkgs/obs-pwvideo/default.nix",
+    "hashRegex": "hash = \"sha256-[^\"]+\"",
+    "revRegex": "rev = \"[0-9a-f]+\""
+  },
+  {
+    "name": "obs-aitum-vertical",
+    "repo": "Aitum/obs-vertical-canvas",
+    "tagPrefix": "",
+    "asset": "vertical-canvas-linux-gnu.deb",
+    "source": "file",
+    "versionFile": "pkgs/obs-aitum-vertical/default.nix",
+    "versionRegex": "version = \"([^\"]+)\"",
+    "hashFile": "pkgs/obs-aitum-vertical/default.nix",
+    "hashRegex": "hash = \"sha256-[^\"]+\""
+  },
+  {
+    "name": "obs-audio-monitor",
+    "repo": "exeldro/obs-audio-monitor",
+    "tagPrefix": "",
+    "asset": "audio-monitor-{version}-source.tar.xz",
+    "source": "rev",
+    "versionFile": "pkgs/obs-audio-monitor/default.nix",
+    "versionRegex": "version = \"([^\"]+)\"",
+    "hashFile": "pkgs/obs-audio-monitor/default.nix",
     "hashRegex": "hash = \"sha256-[^\"]+\""
   }
 ]

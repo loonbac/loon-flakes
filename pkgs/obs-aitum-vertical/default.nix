@@ -14,11 +14,11 @@
 
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "obs-aitum-vertical";
-  version = "1.6.4";
+  version = "1.6.9";
 
   src = fetchurl {
     url = "https://github.com/Aitum/obs-vertical-canvas/releases/download/${finalAttrs.version}/vertical-canvas-linux-gnu.deb";
-    hash = "sha256-yYLWrPJI+D5+l9NUBV4kX6aVe2ZxX0JJuEnZEwQqrzc=";
+    hash = "sha256-AuO0mCMfSdBvp/yc0lPJjJLL7CCzo7Af5EYQxilxKuI=";
   };
 
   dontUnpack = true;
@@ -41,9 +41,11 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     runHook preInstall
     mkdir -p "$out"
     ar p "$src" data.tar.gz | tar -xzf - -C "$out" --strip-components=2
+    # Desde 1.6.9 el .deb trae tambien obs-modules/plugins/vertically (layout
+    # nuevo de OBS 32); se conserva como viene y se quita solo lo que sobre.
     chmod u+w "$out/lib/x86_64-linux-gnu/obs-plugins/vertical-canvas.so"
     mv "$out/lib/x86_64-linux-gnu/obs-plugins" "$out/lib/obs-plugins"
-    rmdir "$out/lib/x86_64-linux-gnu"
+    rm -rf "$out/lib/x86_64-linux-gnu"
     runHook postInstall
   '';
 
