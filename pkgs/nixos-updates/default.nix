@@ -259,8 +259,6 @@ let
         }
         aurora_local="$(version_from_file "$FLAKE_CACHE/pkgs/aurora" 2>> "$RUN_LOG" || true)"
         ${pkgs.python3}/bin/python3 ${pythonScript} apps "Aurora" "mollie2999/Aurora" "$aurora_local" "v" >> "$RUN_LOG" 2>&1 || true
-        oneclient_local="$(tr -d '\n' < "$FLAKE_CACHE/pkgs/oneclient/version" 2>> "$RUN_LOG" || true)"
-        ${pkgs.python3}/bin/python3 ${pythonScript} apps "OneClient" "Polyfrost/OneLauncher" "$oneclient_local" "oneclient-" >> "$RUN_LOG" 2>&1 || true
         pwvideo_local="$(version_from_file "$FLAKE_CACHE/pkgs/obs-pwvideo" 2>> "$RUN_LOG" || true)"
         ${pkgs.python3}/bin/python3 ${pythonScript} apps "obs-pwvideo" "hoshinolina/obs-pwvideo" "$pwvideo_local" "" >> "$RUN_LOG" 2>&1 || true
         aitum_local="$(version_from_file "$FLAKE_CACHE/pkgs/obs-aitum-vertical" 2>> "$RUN_LOG" || true)"

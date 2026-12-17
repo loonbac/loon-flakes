@@ -38,6 +38,13 @@
       url = "github:jacopone/antigravity-nix";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    # OneClient (Polyfrost OneLauncher): upstream publica su propio flake Nix y
+    # lo actualiza solo (`.github/workflows/nix-updater.yml`, cada 6 h). Canal
+    # movil: `nix flake update oneclient` / `rebuild update`.
+    oneclient = {
+      url = "github:Polyfrost/OneLauncher";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     # Gestión declarativa de aplicaciones Flatpak (juegos de nixos-pc).
     nix-flatpak.url = "github:gmodena/nix-flatpak";
     # Luciole (explorador de archivos Wayland): input movil, se actualiza con
@@ -48,7 +55,7 @@
     };
   };
 
-  outputs = { self, nixpkgs, port, loon-launch, antigravity-nix, nix-flatpak, helium-browser, luciole }:
+  outputs = { self, nixpkgs, port, loon-launch, antigravity-nix, nix-flatpak, helium-browser, luciole, oneclient }:
     let
       system = "x86_64-linux";
       lib = nixpkgs.lib;
@@ -109,6 +116,9 @@
           # PORT llega como paquete ya resuelto: el modulo no debe conocer
           # inputs del flake ni llamar a getFlake, que exigiria --impure.
           port = port.packages.${system}.default;
+          # OneClient llega ya empaquetado por el flake de upstream (AppImage
+          # nativo); el modulo/host no conoce inputs del flake.
+          oneclient = oneclient.packages.${system}.default;
           inherit loonLaunch;
         };
         modules = [
