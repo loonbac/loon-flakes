@@ -87,6 +87,10 @@ in
       "org.polyfrost.OneClient"."Session Bus Policy" = {
         "org.mpris.MediaPlayer2.*" = "talk";
       };
+      # La portada del tema en MPRIS llega como file:///tmp/.org.chromium.Chromium.*;
+      # (nombre aleatorio por sesión). Flatpak no admite globs en filesystems, así
+      # que se expone /tmp en solo lectura para que el widget lea la carátula.
+      "org.polyfrost.OneClient".Context.filesystems = [ "/tmp:ro" ];
     };
   };
 
