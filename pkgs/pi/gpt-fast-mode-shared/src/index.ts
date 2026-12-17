@@ -1,5 +1,6 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { homedir } from "node:os";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 
 const SUPPORTED_MODELS = new Set([
@@ -14,7 +15,7 @@ type Model = { provider?: string; id?: string };
 type Context = { model?: Model; ui?: { notify?: (message: string, level?: string) => void } };
 
 function agentDirectory(): string {
-  return process.env.PI_CODING_AGENT_DIR?.trim() || join(process.env.HOME || "/home/loonbac", ".pi", "agent");
+  return process.env.PI_CODING_AGENT_DIR?.trim() || join(process.env.HOME || homedir(), ".pi", "agent");
 }
 
 function statePath(): string {

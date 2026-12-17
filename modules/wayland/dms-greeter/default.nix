@@ -60,7 +60,7 @@ let
   '';
 in
 {
-  services.displayManager.dms-greeter = {
+  services.displayManager.dux-greeter = {
     enable = true;
     # Compositor del greeter: debe estar instalado vía NixOS (no home-manager).
     compositor.name = "niri";

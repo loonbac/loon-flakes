@@ -24,10 +24,10 @@
     enable = true;
 
     # Publica esta máquina: sus servicios de usuario y sus direcciones.
-    publish = {
-      enable = true;
-      userServices = true;
-      addresses = true;
+    settings.publish = {
+      disable-publishing = false;
+      disable-user-service-publishing = false;
+      publish-addresses = true;
     };
 
     # Resolución de nombres `.local` por mDNS (Avahi como backend de NSS).

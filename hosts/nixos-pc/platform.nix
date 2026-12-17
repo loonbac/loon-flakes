@@ -3,7 +3,7 @@
 
 let
   ddcBrightness = pkgs.callPackage ../../pkgs/ddc-brightness {
-    monitorModel = "GM3CC236";
+    monitorModel = config.hardware.brightness.monitorModel;
   };
 in
 {
@@ -21,6 +21,8 @@ in
   };
 
   hardware.brightness.backend = "ddc";
+  # Monitor principal conectado a DP-2 (unico con DDC/CI fiable).
+  hardware.brightness.monitorModel = "GM3CC236";
 
   # Gobernador de CPU en máximo rendimiento por defecto (evita caídas de reloj y tirones)
   powerManagement.cpuFreqGovernor = "performance";

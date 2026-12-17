@@ -615,22 +615,25 @@ y `cert` (solo claves), leído de `modules/services/openssh/ssh-auth-mode`.
   a **983 616 tokens**. Los logs del 2026-10 mostraron compactaciones con `tokensBefore` mediano de
   469 418 y p90 de 770 073: arrastrar ese contexto costaba el 62 % del gasto en *input miss*.
   Configuración aplicada: `compaction.reserveTokens = 16384` global (los modelos pequeños, 65k y
-  262k, no toleran un reserve alto) y **`modelOverrides` que fijan un umbral de 250 000 tokens**
-  para cada modelo del catálogo. Ahorro proyectado: 55 % del coste.
+  262k, no toleran un reserve alto) y `modelOverrides` derivados por modelo. El margen es un
+  **ratio de seguridad del 90 %** de la ventana (`OVERFLOW_SAFETY_RATIO = 0.90` en
+  `pkgs/pi-compaction-threshold/sync.mjs`): se compacta antes de desbordar el contexto, no a un
+  umbral fijo de tokens. Decisión del dueño en el commit `2bdde6f` («let Jev decide the compaction
+  cadence»); el umbral de 250 000 documentado antes quedó superado.
   - **El umbral se calcula, no se escribe a mano**: `pi-compaction-threshold`
     (`pkgs/pi-compaction-threshold`, en PATH y como `runtimeInputs` de
-    `gentle-ai-bootstrap`) lee `pi --list-models` y deriva un `reserveTokens` igual a
-    `contextWindow − 250000` (piso `65536`) para cada modelo que supere el umbral. Escribe con
+    `gentle-ai-bootstrap`) lee `pi --list-models` y deriva un `reserveTokens` =
+    `contextWindow − floor(contextWindow × 0.90)` (piso `65536`) para cada modelo. Acepta
+    `--ratio` o `--threshold` puntuales. Escribe con
     merge **aditivo**: nunca borra una entrada, así un catálogo parcial (auth caída, proveedor sin
     red) no destruye la configuración. Corre en cada activación, después de `pi install`, que
     también reescribe `settings.json`. Verificar: `pi-compaction-threshold` (dry run) y `--apply`
     para escribir.
-  - **Por qué 250 000 y no 150 000**: el modelo de coste con las tasas reales (input
-    `$0,0601/1M`, output `$0,4219/1M`, cacheRead `$0,0032/1M`, 44 503 llamadas, crecimiento
-    13 382 tok/llamada, piso post-compactación 24 100 tok) da un óptimo entre 190k y 290k, estable
-    en 6 escenarios de sensibilidad. A 250k el gasto es `$67,40/mes` con **2 636 compactaciones**;
-    a 150k es `$69,87/mes` con **4 730** (una cada 9,4 llamadas, "a cada rato"). 250k compacta 44 %
-    menos al mismo coste. 636k sube a `$87,26` y 983 616 a `$110,39`.
+  - **Por qué un ratio de 90 %**: el modelo de coste con las tasas reales (input `$0,0601/1M`,
+    output `$0,4219/1M`, cacheRead `$0,0032/1M`) favorece compactar lo justo antes de desbordar
+    en vez de a un umbral fijo; así ningún modelo compite contra un mismo número de tokens.
+    Para cambiar el cadence: `pi-compaction-threshold --apply --ratio 0.85`, o pasar un
+    `--threshold N` puntual.
   - **No hay comodines**: el schema es `TRecord<"^.*$", …>` con claves exactas `provider/model`,
     así que la enumeración es obligatoria. Los 36 overrides manuales previos cubrían solo 58,2 % de
     los tokens; el catálogo vivo cubre ahora **99,95 %** (155 entradas para 200 modelos).

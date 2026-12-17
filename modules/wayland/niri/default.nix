@@ -48,10 +48,7 @@ let
         ${lib.escapeShellArg hostOutputConfig} \
       --replace-fail \
         '// HOST_BACKLIGHT_BINDS' \
-        ${lib.escapeShellArg hostBacklightBinds} \
-      --replace-fail \
-        '/home/loonbac' \
-        '${config.loon.home}'
+        ${lib.escapeShellArg hostBacklightBinds}
     cp ${defaultMonitorConfig} "$out/monitor.kdl"
   '';
   niriConfig = "${niriConfigDir}/config.kdl";

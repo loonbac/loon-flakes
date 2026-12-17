@@ -8,7 +8,7 @@ let
   internalBrightness = pkgs.callPackage ../../pkgs/screen-brightness { };
 
   ddcBrightness = pkgs.callPackage ../../pkgs/ddc-brightness {
-    monitorModel = "GM3CC236";
+    monitorModel = cfg.monitorModel;
   };
 
   # Wrapper para que el comando unificado `screen-brightness` invoque a
@@ -29,6 +29,16 @@ in
       type = lib.types.str;
       default = "screen-brightness";
       description = "Nombre del comando unificado para control de brillo.";
+    };
+
+    monitorModel = lib.mkOption {
+      type = lib.types.str;
+      default = "";
+      example = "GM3CC236";
+      description = ''
+        Modelo del monitor físico para el backend DDC/CI. Solo lo necesita un
+        host con `backend = "ddc"` (el valor por defecto es el de nixos-pc).
+      '';
     };
   };
 
