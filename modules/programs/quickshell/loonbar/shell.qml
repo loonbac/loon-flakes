@@ -4,6 +4,7 @@
 //@ pragma Env QT_QUICK_CONTROLS_STYLE = Fusion
 import QtQuick
 import Quickshell
+import Quickshell.Io
 
 // Los menus contextuales de la bandeja se dibujan con QtWidgets. UseQApplication
 // los habilita; RespectSystemStyle conserva QT_STYLE_OVERRIDE para que Adwaita-Dark
@@ -17,6 +18,20 @@ import Quickshell
 // vacío, `Variants` instancia una barra por pantalla como antes.
 ShellRoot {
     id: raiz
+
+    // Una sola barra por sesion. Sin esto, un segundo `qs` de esta configuracion
+    // (lanzado a mano o por otra unidad) arranca y dibuja una barra encima de la
+    // que ya corre: Quickshell solo deduplica con `-n` y comparando la ruta exacta
+    // del archivo, asi que dos copias en directorios distintos pasan las dos.
+    // El guardian sale con 3 cuando ya hay otra instancia viva y este shell se cierra.
+    Process {
+        running: true
+        command: ["/bin/sh", Quickshell.shellPath("guard.sh")]
+        onExited: function (codigo) {
+            if (codigo === 3)
+                Qt.exit(0);
+        }
+    }
 
     readonly property string pantallaDeseada: Quickshell.env("LOON_BAR_SCREEN") || ""
     readonly property var pantallasBarra: pantallaDeseada !== ""

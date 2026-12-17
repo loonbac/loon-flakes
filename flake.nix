@@ -243,6 +243,16 @@
             node --test normalizer.test.cjs
             touch $out
           '';
+          # El guardian de la barra vive dentro de la configuracion QML, asi que
+          # cubre tambien una copia suelta lanzada a mano con otra ruta.
+          quickshell-guard-tests = pkgs.runCommand "quickshell-guard-tests" {
+            nativeBuildInputs = [ pkgs.bash pkgs.coreutils ];
+          } ''
+            cp ${./modules/programs/quickshell/loonbar/guard.sh} guard.sh
+            cp ${./modules/programs/quickshell/loonbar/guard-test.sh} guard-test.sh
+            bash guard-test.sh
+            touch $out
+          '';
           gentle-ai-bootstrap-tests = pkgs.runCommand "gentle-ai-bootstrap-tests" {
             nativeBuildInputs = [ pkgs.nodejs ];
           } ''
