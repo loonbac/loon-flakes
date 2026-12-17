@@ -1,7 +1,7 @@
 {
-  "kernelVersion": "7.3.5",
-  "modDirVersion": "7.3.5-2-cachyos-eac",
-  "nvidiaVersion": "620.73.04",
+  "kernelVersion": "7.3.9",
+  "modDirVersion": "7.3.9-1-cachyos-eac",
+  "nvidiaVersion": "620.85.02",
   "mirror": "https://cdn77.cachyos.org/repo/x86_64/cachyos",
   "packages": {
     "signingKey": {
@@ -13,16 +13,16 @@
       "hash": "sha256-VVOov5qZydkkFEFOmRT7A1YIrr8AnDea8NNnJXqt/KY="
     },
     "kernel": {
-      "file": "linux-cachyos-eac-7.3.5-2-x86_64.pkg.tar.zst",
-      "hash": "sha256-i5PoJSXsbmdX1rHY+yLGG0cJ+7YjmuqZEX6d+ZIHi/k="
+      "file": "linux-cachyos-eac-7.3.9-1-x86_64.pkg.tar.zst",
+      "hash": "sha256-JaghjkGuXOTRzRzD6GvsHj2mEIbxEf8udTNBuUBxjHs="
     },
     "nvidiaOpen": {
-      "file": "linux-cachyos-eac-nvidia-open-7.3.5-2-x86_64.pkg.tar.zst",
-      "hash": "sha256-HiU8372EjQTFLmm78gefNkCI6oF5v3FtxU/+POnTZb4="
+      "file": "linux-cachyos-eac-nvidia-open-7.3.9-1-x86_64.pkg.tar.zst",
+      "hash": "sha256-dxkaQCSfpNBEEHbJ/JqpIvf8Daun8lU8y2XF8hmeSUw="
     }
   },
   "nvidiaInstaller": {
-    "hash": "sha256-tfLi1dqENbMlOTBAFbib9+si/grsjNaQW3puip+bjxs="
+    "hash": "sha256-fk2KHmkMo9S5vVZQ0ZRQuGTvlw600Kizp038uEOV5TQ="
   },
   "eacService": {
     "url": "https://modules-cdn.eac-prod.on.epicgames.com/service/linux_x64/easyanticheat_eos_setup",
