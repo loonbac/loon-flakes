@@ -1,5 +1,5 @@
 # Aplicaciones de juegos exclusivas del PC de escritorio.
-{ config, lib, pkgs, ... }:
+{ config, lib, pkgs, oneclient, ... }:
 
 let
   nvidiaFlatpakVer = builtins.replaceStrings [ "." ] [ "-" ] config.hardware.nvidia.package.version;
@@ -36,8 +36,6 @@ in
       "org.vinegarhq.Sober"
       "com.pokemmo.PokeMMO"
       "com.epicgames.launcher"
-      # OneLauncher (Polyfrost): no está en Flathub; bundle oficial del release.
-      (pkgs.callPackage ../../pkgs/oneclient { }).flatpak
     ]
     ++ lib.optionals config.hardware.nvidia.enabled [
       "runtime/org.freedesktop.Platform.GL.nvidia-${nvidiaFlatpakVer}/x86_64/1.4"
@@ -64,18 +62,6 @@ in
       # PokeMMO necesita poder seleccionar ROMs y otros archivos guardados en
       # cualquier carpeta del usuario.
       "com.pokemmo.PokeMMO".Context.filesystems = [ "home" ];
-
-      # OneClient muestra el mini-reproductor con los MPRIS del bus de sesión
-      # (navegador, spotify, etc.). El sandbox de Flatpak no ve esos nombres
-      # sin la política de bus de sesión correcta: `Session Bus Policy` (no
-      # `[Context] talk-name=`, que flatpak ignora).
-      "org.polyfrost.OneClient"."Session Bus Policy" = {
-        "org.mpris.MediaPlayer2.*" = "talk";
-      };
-      # La portada del tema en MPRIS llega como file:///tmp/.org.chromium.Chromium.*;
-      # (nombre aleatorio por sesión). Flatpak no admite globs en filesystems, así
-      # que se expone /tmp en solo lectura para que el widget lea la carátula.
-      "org.polyfrost.OneClient".Context.filesystems = [ "/tmp:ro" ];
     };
   };
 
@@ -105,6 +91,9 @@ in
   environment.systemPackages = [
     dolphinForStreaming
     pkgs.lunar-client
+    # OneClient (Polyfrost OneLauncher): paquete AppImage del flake de upstream,
+    # ya integrado en el sistema (sin sandbox de Flatpak).
+    oneclient
   ];
 
   # El paddle L4 del GameSir G7 HE llega como BTN_WEST (308) en el nodo del

@@ -11,17 +11,6 @@
     "hashRegex": "hash = \"sha256-[^\"]+\""
   },
   {
-    "name": "OneClient",
-    "repo": "Polyfrost/OneLauncher",
-    "tagPrefix": "oneclient-",
-    "asset": "OneClient_{version}_linux_x86_64.flatpak",
-    "source": "file",
-    "versionFile": "pkgs/oneclient/version",
-    "versionRegex": "^(\\S+)\\s*$",
-    "hashFile": "pkgs/oneclient/default.nix",
-    "hashRegex": "hash = \"sha256-[^\"]+\""
-  },
-  {
     "name": "obs-pwvideo",
     "repo": "hoshinolina/obs-pwvideo",
     "tagPrefix": "",

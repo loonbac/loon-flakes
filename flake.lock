@@ -148,6 +148,26 @@
         "type": "github"
       }
     },
+    "oneclient": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1797541843,
+        "narHash": "sha256-bPbAHyfYGQ9qA6Mgv5p+MHjZT7yZmW5QJ2c4wS5en2I=",
+        "owner": "Polyfrost",
+        "repo": "OneLauncher",
+        "rev": "de2305e0ad329ad2a425dd7601fe40b670311aec",
+        "type": "github"
+      },
+      "original": {
+        "owner": "Polyfrost",
+        "repo": "OneLauncher",
+        "type": "github"
+      }
+    },
     "port": {
       "inputs": {
         "crane": "crane",
@@ -195,6 +215,7 @@
         "luciole": "luciole",
         "nix-flatpak": "nix-flatpak",
         "nixpkgs": "nixpkgs",
+        "oneclient": "oneclient",
         "port": "port"
       }
     },
