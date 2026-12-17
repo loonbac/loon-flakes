@@ -298,6 +298,7 @@ if __name__ == "__main__":
   appsRegistry = ./apps.json;
 
   pythonScript = pkgs.writeText "nixos-updates-formatter.py" ''
+import io
 import json
 import os
 import sys
@@ -797,6 +798,180 @@ def main():
         print("apps-apply: %d apps actualizadas" % changed)
         sys.exit(0 if changed >= 0 else 1)
 
+    elif mode == "kernel":
+        # Comprueba el kernel CachyOS-EAC contra el indice del repo de CachyOS
+        # (cachyos.db) y lo compara con sources.json. Sin red no rompe nada.
+        import re
+        import tarfile
+        import urllib.request
+        sources_path = Path(sys.argv[2]) if len(sys.argv) > 2 else None
+        local_kernel = ""
+        if sources_path and sources_path.is_file():
+            try:
+                local_kernel = json.loads(sources_path.read_text()).get("kernelVersion", "")
+            except Exception:
+                local_kernel = ""
+        latest = ""
+        db_url = "https://cdn77.cachyos.org/repo/x86_64/cachyos/cachyos.db"
+        try:
+            req = urllib.request.Request(db_url, headers={"User-Agent": "nixos-updates"})
+            with urllib.request.urlopen(req, timeout=30) as resp:
+                db_bytes = resp.read()
+            with tarfile.open(fileobj=io.BytesIO(db_bytes)) as tar:
+                kernel_entries = []
+                for member in tar.getmembers():
+                    m = re.match(r"^linux-cachyos-eac-(\d[\d.]*)-(\d+)/desc$", member.name)
+                    if m:
+                        kernel_entries.append((m.group(1), m.group(2), member.name))
+            if kernel_entries:
+                kernel_entries.sort(key=lambda e: ([int(x) for x in e[0].split(".")], int(e[1])))
+                latest = kernel_entries[-1][0]
+        except Exception as exc:
+            print("kernel: sin respuesta (%s)" % exc, file=sys.stderr)
+        apps_file = cache_dir / "apps-updates.txt"
+        entries = [l for l in read_text(apps_file).splitlines()
+                   if l.strip() and not l.lstrip().startswith("Kernel CachyOS")]
+        if latest and local_kernel and latest != local_kernel:
+            entries.append("%-16s %-10s → %s" % ("Kernel CachyOS", local_kernel, latest))
+            print("KERNEL CACyOS %s -> %s" % (local_kernel, latest))
+        elif latest and local_kernel:
+            print("KERNEL CACyOS al dia (%s)" % local_kernel)
+        if entries:
+            atomic_write(apps_file, "\n".join(entries) + "\n")
+            atomic_write(cache_dir / "apps-count", str(len(entries)) + "\n")
+        else:
+            try:
+                apps_file.unlink()
+            except FileNotFoundError:
+                pass
+            atomic_write(cache_dir / "apps-count", "0\n")
+
+    elif mode == "kernel-apply":
+        # Reescribe sources.json del kernel CachyOS-EAC con la ultima version
+        # del repo: kernel, modulos nvidia y hashes de los paquetes firmados.
+        import re
+        import subprocess
+        import tarfile
+        import urllib.request
+        repo_dir = Path(sys.argv[2]) if len(sys.argv) > 2 else Path(".")
+        assume_yes = "--yes" in sys.argv[3:] or sys.argv[-1] == "--yes"
+        sources_path = repo_dir / "pkgs/cachyos-eac/sources.json"
+        if not sources_path.is_file():
+            print("kernel-apply: no existe %s" % sources_path, file=sys.stderr)
+            sys.exit(2)
+        sources = json.loads(sources_path.read_text())
+        db_url = sources.get("mirror", "https://cdn77.cachyos.org/repo/x86_64/cachyos").rstrip("/") + "/cachyos.db"
+        req = urllib.request.Request(db_url, headers={"User-Agent": "nixos-updates"})
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            db_bytes = resp.read()
+        descs = {}
+        kernel_entries = []
+        with tarfile.open(fileobj=io.BytesIO(db_bytes)) as tar:
+            for member in tar.getmembers():
+                if not member.name.endswith("/desc"):
+                    continue
+                data = tar.extractfile(member).read().decode("utf-8", "replace")
+                fields = {}
+                current = None
+                for line in data.splitlines():
+                    if line.startswith("%") and line.endswith("%"):
+                        current = line.strip("%").lower()
+                        fields[current] = []
+                    elif current:
+                        fields[current].append(line)
+                pkgdir = member.name.rsplit("/", 1)[0]
+                descs[pkgdir] = fields
+                m = re.match(r"^linux-cachyos-eac-(\d[\d.]*)-(\d+)$", pkgdir)
+                if m and pkgdir not in kernel_entries:
+                    kernel_entries.append((m.group(1), m.group(2), pkgdir))
+        if not kernel_entries:
+            print("kernel-apply: el indice no trae linux-cachyos-eac", file=sys.stderr)
+            sys.exit(2)
+        kernel_entries.sort(key=lambda e: ([int(x) for x in e[0].split(".")], int(e[1])))
+        pkgver, pkgrel, kernel_dir = kernel_entries[-1]
+        if pkgver == sources.get("kernelVersion"):
+            print("Kernel CachyOS al dia (%s)" % pkgver)
+            sys.exit(0)
+        old_kernel = sources.get("kernelVersion", "?")
+        if not assume_yes:
+            if not sys.stdin.isatty():
+                print("Kernel CachyOS %s -> %s disponible (sin terminal; no se aplica)." % (old_kernel, pkgver))
+                sys.exit(0)
+            answer = input("Actualizar kernel CachyOS-EAC %s -> %s (toca arranque/Secure Boot) [s/N]: " % (old_kernel, pkgver)).strip().lower()
+            if answer not in ("s", "si", "y", "yes"):
+                print("Kernel CachyOS no actualizado.")
+                sys.exit(0)
+        if False:
+            pass
+        else:
+            def field(pkgdir, name):
+                return (descs.get(pkgdir, {}).get(name) or [""])[0].strip()
+            kernel_desc = descs[kernel_dir]
+            kernel_file = field(kernel_dir, "filename")
+            kernel_sha = field(kernel_dir, "sha256sum")
+            nvidia_dir = None
+            for pkgdir in descs:
+                if pkgdir.startswith("linux-cachyos-eac-nvidia-open-"):
+                    nvidia_dir = pkgdir
+                    break
+            nvidia_version = ""
+            nvidia_file = ""
+            nvidia_sha = ""
+            if nvidia_dir:
+                nvidia_file = descs[nvidia_dir]["filename"][0].strip()
+                nvidia_sha = descs[nvidia_dir]["sha256sum"][0].strip()
+                for line in descs[nvidia_dir].get("depends", []):
+                    m = re.search(r"nvidia-utils=([\d.]+)", line)
+                    if m:
+                        nvidia_version = m.group(1)
+            signing_dir = next((d for d in descs if d.startswith("cachyos-eac-signing-key-")), None)
+            boot_dir = next((d for d in descs if d.startswith("systemd-boot-cachyos-signed-")), None)
+
+            def sri(hexhash):
+                out = subprocess.run(
+                    ["nix", "hash", "convert", "--hash-algo", "sha256", "--to", "sri", hexhash],
+                    capture_output=True, text=True, timeout=60,
+                )
+                if out.returncode != 0:
+                    raise RuntimeError(out.stderr.strip()[-200:])
+                return out.stdout.strip()
+
+            sources["kernelVersion"] = pkgver
+            sources["modDirVersion"] = "%s-%s-cachyos-eac" % (pkgver, pkgrel)
+            if nvidia_version:
+                sources["nvidiaVersion"] = nvidia_version
+            if kernel_file and kernel_sha:
+                sources["packages"]["kernel"] = {"file": kernel_file, "hash": sri(kernel_sha)}
+            if nvidia_file and nvidia_sha:
+                sources["packages"]["nvidiaOpen"] = {"file": nvidia_file, "hash": sri(nvidia_sha)}
+            if signing_dir:
+                sources["packages"]["signingKey"] = {
+                    "file": field(signing_dir, "filename"),
+                    "hash": sri(field(signing_dir, "sha256sum")),
+                }
+            if boot_dir:
+                sources["packages"]["bootloader"] = {
+                    "file": field(boot_dir, "filename"),
+                    "hash": sri(field(boot_dir, "sha256sum")),
+                }
+            if nvidia_version:
+                # El .run oficial de NVIDIA para usuariospace (hash sha256 plano).
+                run_url = ("https://us.download.nvidia.com/XFree86/Linux-x86_64/%s/"
+                           "NVIDIA-Linux-x86_64-%s.run" % (nvidia_version, nvidia_version))
+                print("Kernel CachyOS %s -> %s: prefetch del instalador NVIDIA..." % (old_kernel, pkgver))
+                pref = subprocess.run(
+                    ["nix", "store", "prefetch-file", "--json", run_url],
+                    capture_output=True, text=True, timeout=1800,
+                )
+                if pref.returncode == 0:
+                    prepared = json.loads(pref.stdout)
+                    if prepared.get("hash"):
+                        sources["nvidiaInstaller"] = {"hash": prepared["hash"]}
+                else:
+                    print("kernel-apply: no se pudo obtener el instalador NVIDIA: %s" % pref.stderr.strip()[-200:], file=sys.stderr)
+            atomic_write(sources_path, json.dumps(sources, indent=2) + "\n")
+            print("Kernel CachyOS actualizado a %s" % pkgver)
+
     elif mode == "applicability":
         record_applicability(cache_dir, sys.argv[2] if len(sys.argv) > 2 else "")
 
@@ -1092,6 +1267,7 @@ if __name__ == "__main__":
         ${pkgs.python3}/bin/python3 ${pythonScript} apps "obs-aitum-vertical" "Aitum/obs-vertical-canvas" "$aitum_local" "" >> "$RUN_LOG" 2>&1 || true
         audiomonitor_local="$(version_from_file "$FLAKE_CACHE/pkgs/obs-audio-monitor" 2>> "$RUN_LOG" || true)"
         ${pkgs.python3}/bin/python3 ${pythonScript} apps "obs-audio-monitor" "exeldro/obs-audio-monitor" "$audiomonitor_local" "" >> "$RUN_LOG" 2>&1 || true
+        ${pkgs.python3}/bin/python3 ${pythonScript} kernel "$FLAKE_CACHE/pkgs/cachyos-eac/sources.json" >> "$RUN_LOG" 2>&1 || true
 
         # Si ambos árboles son idénticos a los del último éxito, no es
         # necesario volver a evaluar sus listas de paquetes.
@@ -1144,6 +1320,12 @@ if __name__ == "__main__":
         # Reescribe versión y hash de las apps locales con su última release.
         CURRENT_STEP="aplicación de apps locales"
         ${pkgs.python3}/bin/python3 ${pythonScript} apps-apply "$FLAKE_DIR" ${appsRegistry}
+        ;;
+
+      kernel-apply|--kernel-apply)
+        # Actualiza el kernel CachyOS-EAC (pide confirmacion salvo --yes).
+        CURRENT_STEP="actualización del kernel CachyOS-EAC"
+        ${pkgs.python3}/bin/python3 ${pythonScript} kernel-apply "$FLAKE_DIR" "''${2:-}"
         ;;
 
       gate|--gate|-g)

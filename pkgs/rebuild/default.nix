@@ -47,6 +47,8 @@ let
         #    depende de lo publicado por NixOS. Si no hay red, no rompe nada.
         apps_out="$(${nixosUpdates}/bin/nixos-updates apps-apply 2>&1 || true)"
         echo "$apps_out"
+        # Kernel CachyOS-EAC: pide confirmacion en terminal (toca Secure Boot).
+        ${nixosUpdates}/bin/nixos-updates kernel-apply || true
         apps_changed=0
         case "$apps_out" in
           *"actualizado a "*|*"apps actualizadas"* ) apps_changed=1 ;;
