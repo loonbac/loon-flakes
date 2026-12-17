@@ -15,11 +15,11 @@
 #    aporta Papelera, montaje de dispositivos y backends de red.
 #  - Los ayudantes de runtime (ffmpeg, poppler, 7zz, bat, terminal): el wrapper
 #    del paquete ya los pone en el PATH del binario.
-{ pkgs, ... }:
+{ pkgs, lucioleSrc, ... }:
 
 {
   environment.systemPackages = [
-    (pkgs.callPackage ../../../pkgs/luciole { })
+    (pkgs.callPackage ../../../pkgs/luciole { src = lucioleSrc; })
     pkgs.file-roller
     pkgs.p7zip
   ];

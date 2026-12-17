@@ -45,9 +45,15 @@
     };
     # Gestión declarativa de aplicaciones Flatpak (juegos de nixos-pc).
     nix-flatpak.url = "github:gmodena/nix-flatpak";
+    # Luciole (explorador de archivos Wayland): input movil, se actualiza con
+    # `nix flake update` / `rebuild update` como el resto de apps del flake.
+    luciole = {
+      url = "github:noctalia-dev/luciole";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
-  outputs = { self, nixpkgs, port, loon-launch, antigravity-nix, nix-flatpak, helium-browser }:
+  outputs = { self, nixpkgs, port, loon-launch, antigravity-nix, nix-flatpak, helium-browser, luciole }:
     let
       system = "x86_64-linux";
       lib = nixpkgs.lib;
@@ -109,6 +115,8 @@
         inherit system;
         specialArgs = {
           helium-browser = helium-browser.packages.${system}.default;
+          # Fuente de Luciole (input movil del flake) para el recetario local.
+          lucioleSrc = luciole;
           antigravity-cli = antigravity-nix.packages.${system}.google-antigravity-cli;
           antigravity-ide = antigravity-nix.packages.${system}.google-antigravity-ide-no-fhs;
           # PORT llega como paquete ya resuelto: el modulo no debe conocer
@@ -190,7 +198,7 @@
         cline = pkgs.callPackage ./pkgs/cline-launcher { };
         # Explorador de archivos nativo de Wayland, C++23/Meson (no está en nixpkgs).
         # Se publica en la caché binaria: ninguna máquina lo compila en local.
-        luciole = pkgs.callPackage ./pkgs/luciole { };
+        luciole = pkgs.callPackage ./pkgs/luciole { src = luciole; };
         # Aurora: cliente de Steam nativo en Rust (sustituye a programs.steam en nixos-pc).
         aurora = pkgsUnfree.callPackage ./pkgs/aurora { };
       };
