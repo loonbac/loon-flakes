@@ -16,8 +16,8 @@
 let
   wallpapersDir = "$HOME/Videos/Wallpapers";
   stateFile = "$HOME/.config/mpvpaper/current.txt";
-  # 1.9 corrige la fuga de fences OpenGL con libmpv 0.41 (#132).
-  mpvpaperFixed = pkgs.callPackage ../mpvpaper-fixed { };
+  # mpvpaper de nixpkgs ya es 1.9 (incluye el fix de fences OpenGL #132).
+  mpvpaperFixed = pkgs.mpvpaper;
 in
 let
   script = pkgs.writeShellScriptBin "mpvpaper-wallpaper" ''
