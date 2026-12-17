@@ -292,6 +292,19 @@
         // {
           cargo-target-cache = cargoTargetCache.tests.focused;
           mpvpaper-wallpaper = self.packages.${system}.mpvpaper-wallpaper.tests.focused;
+          # Pruebas de los scripts node que genera gentle-ai-bootstrap. El
+          # sandbox no trae `nix-store`, así que las referencias del paquete se
+          # pasan ya calculadas por Nix.
+          gentle-ai-bootstrap-tests = pkgs.runCommand "gentle-ai-bootstrap-tests" {
+            nativeBuildInputs = [ pkgs.nodejs ];
+          } ''
+            cp -r ${./pkgs/gentle-ai-bootstrap/tests} tests
+            cp ${./pkgs/gentle-ai-bootstrap/mcp-on-demand.mjs} mcp-on-demand.mjs
+            export GENTLE_AI_BOOTSTRAP_OUT=${gentleAiBootstrap}
+            export GENTLE_AI_BOOTSTRAP_REFS="${lib.concatStringsSep " " gentleAiBootstrap.references}"
+            node --test tests/mcp-on-demand.test.mjs tests/merge-pi-settings.test.mjs
+            touch $out
+          '';
         };
     };
 }

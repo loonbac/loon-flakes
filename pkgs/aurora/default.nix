@@ -106,7 +106,6 @@ stdenvNoCC.mkDerivation (finalAttrs: {
   dontUnpack = true;
   dontBuild = true;
   dontConfigure = true;
-  dontFixup = false;
 
   installPhase = ''
     runHook preInstall

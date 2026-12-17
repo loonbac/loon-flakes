@@ -21,7 +21,7 @@
 , gptFastModeShared
 # Home del usuario principal: el módulo NixOS siempre lo pasa
 # explícito; el default conserva la máquina actual standalone.
-, loonHome ? "/home/loonbac"
+, loonHome ? null
 # Catálogo personal de loonbac: el módulo NixOS los pone a `false` cuando
 # `loon.personal.*` lo pide. Defaults `true` = comportamiento actual.
 , personalPiProviders ? true
@@ -30,7 +30,7 @@
 # Catálogo personal fuera de git, leído en tiempo de activación (no en
 # evaluación: el flake es puro y no puede leer el home). Si no existe, el repo
 # no aporta nada personal. Formato JSON: {piModelProviders, subagentModelProfiles, mcpServers}.
-, personalCatalogPath ? "${loonHome}/.config/loon/pi-personal.json"
+, personalCatalogPath ? null
 , gentlePiSource ? "npm:gentle-pi"
 , gentlePiPackageSubpath ? "npm/node_modules/gentle-pi"
 , useGentleAiDevRuntime ? false
@@ -46,6 +46,10 @@
 }:
 
 let
+  # `loonHome` lo pasa el módulo NixOS (config.loon.home); el paquete suelto
+  # del flake no lo conoce, así que sus rutas personales quedan vacías.
+  resolvedLoonHome = if loonHome != null then loonHome else "/nonexistent";
+  personalCatalogFile = if personalCatalogPath != null then personalCatalogPath else "${resolvedLoonHome}/.config/loon/pi-personal.json";
   # Nix owns the desired package set, while Pi owns the mutable versions.
   # Unversioned npm specs make `pi update --extensions` the single update lane.
   # The Gentle core is independently selectable. Everything in
@@ -1116,7 +1120,7 @@ writeShellApplication {
     # El catálogo personal solo se lee si `loon.personal.*` lo permite: los
     # tres interruptores se pasan al script (en evaluación no se puede leer el
     # home). Con la flag apagada, el archivo no se usa aunque exista.
-    personal_catalog=${lib.escapeShellArg personalCatalogPath}
+    personal_catalog=${lib.escapeShellArg personalCatalogFile}
     personal_pi_providers=${if personalPiProviders then "1" else "0"}
     personal_judges=${if personalJudges then "1" else "0"}
     personal_mcp_servers=${if personalMcpServers then "1" else "0"}
@@ -1708,4 +1712,8 @@ NODE
 
     echo "Gentle AI y Pi quedaron inicializados en su instalación mutable administrada por el usuario."
   '';
+
+  # Referencias de store que los tests node de `tests/` necesitan para localizar
+  # el manifiesto y los scripts (el sandbox de Nix no trae `nix-store`).
+  passthru.references = [ manifest mergeModels mergeSettings syncAgentRouting ];
 }

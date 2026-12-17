@@ -12,7 +12,7 @@
       settings = {
         "org/gnome/desktop/interface" = {
           color-scheme = "prefer-dark";
-          gtk-theme = "Adwaita-dark";
+          gtk-theme = "adw-gtk3-dark";
           gtk-application-prefer-dark-theme = true;
         };
       };

@@ -47,7 +47,7 @@ in
       ExecStartPre = "-${accentWallpaper}/bin/accent-wallpaper";
       # La barra no debe adivinar el backend de brillo del host.
       Environment = resilientService.Environment ++ [
-        "LOON_BRIGHTNESS_COMMAND=${if config.hardware.brightness.command == null then "screen-brightness" else config.hardware.brightness.command}"
+        "LOON_BRIGHTNESS_COMMAND=${config.hardware.brightness.command}"
         # Salida elegida por cada host; vacío significa «todas las pantallas».
         "LOON_BAR_SCREEN=${if config.loon.quickshell.screen == null then "" else config.loon.quickshell.screen}"
         # QStyle usado por los menus QtWidgets de la bandeja. El wrapper de

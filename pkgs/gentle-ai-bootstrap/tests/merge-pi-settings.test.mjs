@@ -23,7 +23,12 @@ function resolveBootstrapOut() {
 }
 
 function storeReference(out, suffix) {
-  const refs = execFileSync('nix-store', ['--query', '--references', out], { encoding: 'utf8' });
+  // En el sandbox de Nix no hay `nix-store`: el check pasa las referencias ya
+  // calculadas por el build (separadas por espacio) en GENTLE_AI_BOOTSTRAP_REFS.
+  const injected = process.env.GENTLE_AI_BOOTSTRAP_REFS;
+  const refs = injected
+    ? injected.trim().split(/\s+/).join('\n') + '\n'
+    : execFileSync('nix-store', ['--query', '--references', out], { encoding: 'utf8' });
   const match = refs.trim().split('\n').find((ref) => ref.endsWith(suffix));
   assert.ok(match, `no store reference ending in ${suffix} for ${out}`);
   return match;
