@@ -22,6 +22,10 @@
   ];
 
   networking.hostName = "nixos-pc";
+  # Identidad del usuario principal (loon.username/fullName ya no tienen
+  # defaults personales en el módulo compartido).
+  loon.username = "loonbac";
+  loon.fullName = "Joshua Rosales";
   # Catálogo personal de Pi (providers, jueces, MCP) leído de
   # ~/.config/loon/pi-personal.json (fuera de git).
   loon.personal.enable = true;
