@@ -34,6 +34,9 @@ PLUMBING = [
     r"-rules\.drv$", r"(\.conf|\.settings|-conf|-settings)\.drv$", r"-nixos\.rules$",
     r"^(activate|boot\.json|man-paths|hwdb|firmware|dbus-1|ensure-all-wrappers|shutdown-ramfs|issue|initrd-|nixos-version|nixos-help|X-Restart-Triggers-)",
     r"^(system-(units|generators|shutdown|path)|user-(units|generators))",
+    # Generados por NixOS en cada maquina (nunca se publican en cache.nixos.org).
+    r"^(ensure-wrapper-integrity|graphics-drivers|graphics-drivers-32bit|set-environment|tmpfiles\.d|ld-library-path|ldconfig|nix-daemon|nsswitch\.conf|fonts\.conf|ssl-certs)($|\.drv$)",
+    r"^security-wrapper-",
 ]
 
 # Propios, unfree (Hydra no los construye) y flakes externos sin cache pública.
@@ -49,6 +52,9 @@ THIRD_PARTY = [
     r"equibop", r"pear-desktop", r"cargo-target-cache", r"anydesk",
     r"google-chrome", r"^port-", r"lanzaboote", r"lzbt", r"^steam",
     r"win11osx-cursor", r"mpv-with-scripts",
+    # Propios/derivados: kernel CachyOS-EAC y sus modulos, libfunnel propio de
+    # veadotube-mini, y nwg-displays (lo sobreescribimos en niri/default.nix).
+    r"^linux-cachyos-eac", r"^libfunnel", r"^nwg-displays",
 ]
 
 TRANSIENT = re.compile(
