@@ -13,8 +13,8 @@
 {
   options.loon.username = lib.mkOption {
     type = lib.types.str;
-    default = "loonbac";
-    example = "amigo";
+    default = "tu-usuario";
+    example = "tu-usuario";
     description = ''
       Usuario principal del sistema. Se crea en users.users, es dueño del
       home y ejecuta el servicio gentle-ai-bootstrap.
@@ -47,8 +47,8 @@
 
   options.loon.fullName = lib.mkOption {
     type = lib.types.str;
-    default = "Joshua Rosales";
-    example = "Nombre Apellido";
+    default = "Tu Nombre";
+    example = "Tu Nombre";
     description = ''
       Nombre descriptivo del usuario principal (login managers, etc.).
     '';
@@ -100,10 +100,10 @@
     {
       assertion =
         builtins.elem config.networking.hostName config.loon.knownHosts
-        || config.loon.username != "loonbac";
+        || (config.loon.username != "tu-usuario" && config.loon.username != "loonbac");
       message = ''
         Este host (${config.networking.hostName}) no está en loon.knownHosts y
-        usa el usuario por defecto (loonbac). Si es tu máquina, personaliza
+        usa el usuario por defecto. Si es tu máquina, personaliza
         hosts/${config.networking.hostName}/default.nix: pon `loon.username =
         "tu-usuario";` (y `loon.personal.enable = false;` salvo las áreas que
         copies con tus propias claves). Ver README «Clonar este flake para tu
