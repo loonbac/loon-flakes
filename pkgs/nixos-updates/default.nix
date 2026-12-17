@@ -42,7 +42,7 @@ PLUMBING = [
 # linux-*-modules y rustc-* no van aquí; deben seguir bloqueando (Hydra los
 # publica con retraso).
 THIRD_PARTY = [
-    r"antigravity", r"^loon-", r"^loon$", r"citron",
+    r"antigravity", r"^loon-", r"^loon$",
     r"veadotube-mini", r"^obs-", r"^wrapped-obs-",
     r"newtab-dashboard", r"^gentle-", r"^engram", r"^pi-", r"^pi$", r"cline",
     r"better-claude", r"^helium", r"code-insiders", r"vscode",

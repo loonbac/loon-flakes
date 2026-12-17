@@ -519,64 +519,6 @@ ya vienen en su manifiesto y los medios entran por portales.
 corre en la caja rk322x (proyecto ressy-tv), que no puede compilar sola.
 `mdm-respaldo.nix`: respaldos del stack de contenedores MDM a `/var/backups/mdm`.
 
-### Citron Nextendo
-
-El input `citron-nextendo` consume el flake público e independiente
-[`loonbac/citron-nextendo-nix`](https://github.com/loonbac/citron-nextendo-nix).
-Cuando Nextendo Network publica una versión Linux que funciona, ese repo
-verifica sus códigos y guarda sus tres AppImages tal cual bajo una etiqueta
-fija. No trae ni compila el código de Citron; solo ofrece el paquete y el
-módulo para Linux de 64 bits (normal, optimizado v3 y ARM).
-
-Citron Nextendo no está en nixpkgs. Se instala directo desde el flake:
-
-```bash
-nix profile install github:loonbac/citron-nextendo-nix#citron-nextendo
-```
-
-En CPU compatible con x86-64-v3 (como el Ryzen 7 5700X del PC), la versión
-optimizada:
-
-```bash
-nix profile install github:loonbac/citron-nextendo-nix#citron-nextendo-v3
-```
-
-El PC usa la optimizada. Una actualización entra con `rebuild update`, que
-avanza el input; un rebuild normal conserva la versión instalada.
-
-Otro flake NixOS puede reutilizar el módulo directamente:
-
-```nix
-{
-  inputs.citron-nextendo.url = "github:loonbac/citron-nextendo-nix";
-
-  outputs = { nixpkgs, citron-nextendo, ... }: {
-    nixosConfigurations.mi-pc = nixpkgs.lib.nixosSystem {
-      system = "x86_64-linux";
-      modules = [
-        citron-nextendo.nixosModules.default
-        { programs.citron-nextendo.enable = true; }
-      ];
-    };
-  };
-}
-```
-
-También se puede probar sin instalar el módulo:
-
-```bash
-nix build github:loonbac/citron-nextendo-nix
-nix run github:loonbac/citron-nextendo-nix
-```
-
-En CPU compatible, la optimizada:
-
-```bash
-nix run github:loonbac/citron-nextendo-nix#citron-nextendo-v3
-```
-
----
-
 ## Escritorio: niri + pantalla de login
 
 ### niri (`modules/wayland/niri/`)
@@ -790,14 +732,13 @@ dejando el resto transparente.
 | De dónde                   | Qué trae                                        |
 |----------------------------|-------------------------------------------------|
 | `nixpkgs`                  | la base `nixos-26.05`                           |
-| `citron-nextendo`          | AppImages estables + su módulo                  |
 | `helium-browser`           | Helium Browser (no viene en nixpkgs)            |
 | `code-insiders-flake`      | VS Code Insiders (se actualiza a diario)       |
 
 **Programas que expone el flake**: `rebuild`, `loon-launch`, `niri-cycle`,
 `vscode-insiders`, `helium-browser`, `gentle-ai`, `engram`,
 `engram-update`, `pi`, `gentle-ai-bootstrap`, `gentle-stack-update`,
-`citron-nextendo`, `citron-nextendo-v3`, `veadotube-mini` y `obs-pwvideo`.
+`veadotube-mini` y `obs-pwvideo`.
 
 **VS Code Insiders**: el flake original solo publica un archivito (`meta.json`
 con versión + código + enlace, actualizado a diario). Lo leemos y construimos
