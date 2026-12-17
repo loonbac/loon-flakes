@@ -12,6 +12,12 @@ let
   wallpaperVisibility = pkgs.callPackage ../../../pkgs/niri-wallpaper-visibility {
     inherit mpvpaperWallpaper;
   };
+  # En un host con NVIDIA la barra debe ver solo el vendor de EGL de NVIDIA. El
+  # directorio compartido del sistema trae tambien el de mesa: cargarlo mete
+  # libgallium y libLLVM (~100 MB de PSS) aunque la barra renderice en la GPU.
+  usaNvidia = lib.elem "nvidia" config.services.xserver.videoDrivers;
+  eglVendorDirs =
+    if usaNvidia then "${config.hardware.nvidia.package}/share/glvnd/egl_vendor.d" else null;
   sessionUnit = {
     wantedBy = [ "loon-niri-session.target" ];
     after = [ "niri.service" ];
@@ -53,7 +59,7 @@ in
         # QStyle usado por los menus QtWidgets de la bandeja. El wrapper de
         # Quickshell anade sus propios QT_PLUGIN_PATH delante de este valor.
         "QT_PLUGIN_PATH=${pkgs.adwaita-qt6}/lib/qt-6/plugins"
-      ];
+      ] ++ lib.optional (eglVendorDirs != null) "__EGL_VENDOR_LIBRARY_DIRS=${eglVendorDirs}";
     };
   };
 
