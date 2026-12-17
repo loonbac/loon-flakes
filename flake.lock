@@ -92,8 +92,8 @@
       },
       "original": {
         "owner": "loonbac",
+        "ref": "main",
         "repo": "loon-launch",
-        "rev": "7433712dcee867a98e86bad4ec611344088e412a",
         "type": "github"
       }
     },
@@ -166,8 +166,8 @@
       },
       "original": {
         "owner": "loonbac",
+        "ref": "master",
         "repo": "port",
-        "rev": "042efea79327f74d9ead6bed6a9612428865ba66",
         "type": "github"
       }
     },
