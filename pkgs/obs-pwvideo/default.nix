@@ -10,6 +10,11 @@
 , pkg-config
 }:
 
+# Excepcion de la politica de versiones: obs-pwvideo no esta en nixpkgs y su
+# release se publica como tag con .deb, no como canal. La version y el rev
+# fijados los mueve `nixos-updates apps-apply` en `rebuild update`
+# (`pkgs/nixos-updates/apps.json`). Nota: upstream tiene un commit posterior
+# al tag 0.2.4 que solo dice «Add maintenance note»; el tag es la referencia.
 stdenv.mkDerivation (finalAttrs: {
   pname = "obs-pwvideo";
   version = "0.2.4";

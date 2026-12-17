@@ -8,6 +8,9 @@
   libpulseaudio,
 }:
 
+# Excepcion de la politica de versiones: no esta en nixpkgs y su tag no es un
+# canal; la version la mueve `nixos-updates apps-apply` en `rebuild update`
+# (`pkgs/nixos-updates/apps.json`).
 stdenv.mkDerivation (finalAttrs: {
   pname = "obs-audio-monitor";
   version = "0.10.1";
