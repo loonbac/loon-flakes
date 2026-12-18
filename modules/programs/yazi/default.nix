@@ -5,6 +5,7 @@
 { config, pkgs, ... }:
 
 let
+  tc = import ../../lib/tmpfiles.nix { inherit config; };
   yaziConfig = (pkgs.formats.toml { }).generate "yazi.toml" {
     opener.notepad-next = [
       {
@@ -33,6 +34,6 @@ in
   # Ruta absoluta: systemd-tmpfiles no expande "~".
   systemd.tmpfiles.rules = [
     "d ${config.loon.home}/.config/yazi 0755 ${config.loon.username} users -"
-    "L+ ${config.loon.home}/.config/yazi/yazi.toml - - - - /etc/yazi/yazi.toml"
+    (tc.etcConfigLink "yazi/yazi.toml" "yazi/yazi.toml")
   ];
 }

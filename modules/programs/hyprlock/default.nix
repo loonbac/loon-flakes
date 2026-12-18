@@ -6,6 +6,7 @@
 { config, lib, pkgs, ... }:
 
 let
+  tc = import ../../lib/tmpfiles.nix { inherit config; };
   defaultColors = pkgs.writeText "hypr-default-colors.conf" ''
     $accent = rgb(5e81ac)
     $accent_alpha = rgba(5e81acff)
@@ -36,8 +37,8 @@ in
   # Enlaces simbólicos en el home del usuario
   systemd.tmpfiles.rules = [
     "d ${config.loon.home}/.config/hypr 0755 ${config.loon.username} users -"
-    "L+ ${config.loon.home}/.config/hypr/hyprlock.conf - - - - /etc/hypr/hyprlock.conf"
-    "L+ ${config.loon.home}/.config/hypr/hypridle.conf - - - - /etc/hypr/hypridle.conf"
+    (tc.etcConfigLink "hypr/hyprlock.conf" "hypr/hyprlock.conf")
+    (tc.etcConfigLink "hypr/hypridle.conf" "hypr/hypridle.conf")
     # Acento dinámico: lo escribe accent-wallpaper; `C` instala el default
     # multilínea solo cuando el archivo todavía no existe.
     "C ${config.loon.home}/.config/hypr/colors.conf 0644 ${config.loon.username} users - ${defaultColors}"

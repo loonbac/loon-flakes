@@ -464,6 +464,6 @@ in
   # Ruta absoluta: systemd no expande "~" en tmpfiles.
   systemd.tmpfiles.rules = [
     "d ${config.loon.home}/.config/autostart 0755 ${config.loon.username} users -"
-    "L+ ${config.loon.home}/.config/autostart/equibop.desktop - - - - /etc/equibop/autostart.desktop"
+    ((import ../../lib/tmpfiles.nix { inherit config; }).etcConfigLink "autostart/equibop.desktop" "equibop/autostart.desktop")
   ];
 }

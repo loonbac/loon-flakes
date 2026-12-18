@@ -1,7 +1,7 @@
 # Wine: integración de ejecutables Windows con el escritorio y la shell.
 # El módulo mantiene juntos el runtime, el launcher, MIME y binfmt porque
 # cambian por la misma razón: ejecutar PE locales con una sola convención.
-{ lib, pkgs, ... }:
+{ config, lib, pkgs, ... }:
 
 let
   winePackage = pkgs.wineWow64Packages.stable;
@@ -61,6 +61,12 @@ let
   };
 in
 {
+  # Opt-in como OBS: wine solo donde se usa (hoy solo nixos-pc). Sin el
+  # interruptor, importar el módulo ya instalaba Wine en ambos hosts.
+  options.loon.programs.wine.enable =
+    lib.mkEnableOption "Wine (abrir .exe de Windows con doble clic o ejec `./x.exe`)";
+
+  config = lib.mkIf config.loon.programs.wine.enable {
   environment.systemPackages = [
     winePackage
     pkgs.winetricks
@@ -82,5 +88,6 @@ in
   xdg.mime = {
     addedAssociations = lib.genAttrs windowsExecutableMimeTypes (_: "wine-exe.desktop");
     defaultApplications = lib.genAttrs windowsExecutableMimeTypes (_: "wine-exe.desktop");
+  };
   };
 }
