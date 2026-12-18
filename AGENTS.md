@@ -63,7 +63,7 @@ exactos y las trampas aprendidas en el camino.
 │   │                          #   operación de sistema, energía y red
 │   ├── mpvpaper-wallpaper/ niri-cycle/ accent-wallpaper/ mac-plymouth/ ...
 │   │                          #   wallpaper, niri y aspecto
-│   ├── obs-*/ equibop-*/ veadotube-mini/ karaoke-separator/ ...
+│   ├── obs-*/ equibop-*/ pngtuber-remix/ karaoke-separator/ ...
 │   │                          #   streaming y gaming
 │   └── pi*/ gentle-ai*/ engram*/ cline*/ gga/   # stack de agentes (launchers mutables)
 ├── hosts/                     # identidad + hardware por máquina; solo compone
@@ -84,7 +84,7 @@ exactos y las trampas aprendidas en el camino.
     │                          #   moonlight-power
     ├── programs/              # 19 módulos: fish, ghostty, rust, gtk, hyprlock, nautilus, swaync,
     │                          #   quickshell, yazi, wine, virtualbox, waydroid,
-    │                          #   veadotube-mini, equibop, gentle-ai, obs-studio, obs-pwvideo,
+    │                          #   pngtuber-remix, equibop, gentle-ai, obs-studio, obs-pwvideo,
     │                          #   pi-ssh-clipboard, pear-desktop (Pear + sink virtual pear_twitch)
     ├── wayland/
     │   ├── niri/              # compositor: config.kdl + session-services.nix (unidades sesión)

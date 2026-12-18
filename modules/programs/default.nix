@@ -23,7 +23,6 @@
     ./virtualbox
     ./gentle-ai
     ./pi-ssh-clipboard
-    ./veadotube-mini
     ./pear-desktop
     ./anydesk
   ];

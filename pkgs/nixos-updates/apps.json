@@ -43,5 +43,16 @@
     "versionRegex": "version = \"([^\"]+)\"",
     "hashFile": "pkgs/obs-audio-monitor/default.nix",
     "hashRegex": "hash = \"sha256-[^\"]+\""
+  },
+  {
+    "name": "PNGTuber Remix",
+    "repo": "MudkipWorld/PNGTuber-Remix",
+    "tagPrefix": "v",
+    "asset": "PNGTubeRemixV{version}.Linux.zip",
+    "source": "file",
+    "versionFile": "pkgs/pngtuber-remix/default.nix",
+    "versionRegex": "version = \"([^\"]+)\"",
+    "hashFile": "pkgs/pngtuber-remix/default.nix",
+    "hashRegex": "hash = \"sha256-[^\"]+\""
   }
 ]
