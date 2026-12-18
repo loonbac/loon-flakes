@@ -2,16 +2,15 @@
 # componer plugins sin copiar archivos al perfil ni al home del usuario.
 # Es opt-in: solo lo activa el host que lo usa (nixos-pc/streaming.nix).
 #
-# Al activarlo trae el kit de captura replicable: «Captura de juego»
+# Al activarlo trae el kit de captura: «Captura de juego»
 # (video+audio de una ventana, sin diálogo del portal) y «Captura de audio
-# de aplicación», con sus plugins y una colección de escenas por defecto
-# que se siembra sola si todavía no existe.
+# de aplicación», con sus plugins. Las escenas y el perfil de OBS son
+# datos del usuario y no se siembran desde aquí.
 { config, lib, pkgs, ... }:
 
 let
   cfg = config.loon.programs.obs-studio;
   obsNiriWindowCapture = pkgs.callPackage ../../../pkgs/obs-niri-window-capture { };
-  obsConfig = "${config.loon.home}/.config/obs-studio";
 in
 {
   options.loon.programs.obs-studio.enable =
@@ -28,20 +27,5 @@ in
       pkgs.obs-studio-plugins.obs-pipewire-audio-capture
     ];
 
-    environment.etc."obs-studio/Captura.json".source = ./Captura.json;
-    environment.etc."obs-studio/profile-basic.ini".source = ./profile-basic.ini;
-    environment.etc."obs-studio/user.ini".source = ./user.ini;
-
-    # Siembra inicial (solo si faltan; nunca pisa lo personalizado):
-    # perfil y colección «Captura» con las dos fuentes listas para elegir.
-    systemd.tmpfiles.rules = [
-      "d ${obsConfig} 0755 ${config.loon.username} users -"
-      "d ${obsConfig}/basic 0755 ${config.loon.username} users -"
-      "d ${obsConfig}/basic/scenes 0755 ${config.loon.username} users -"
-      "d ${obsConfig}/basic/profiles/Captura 0755 ${config.loon.username} users -"
-      "C ${obsConfig}/basic/scenes/Captura.json - - - - /etc/obs-studio/Captura.json"
-      "C ${obsConfig}/basic/profiles/Captura/basic.ini - - - - /etc/obs-studio/profile-basic.ini"
-      "C ${obsConfig}/user.ini - - - - /etc/obs-studio/user.ini"
-    ];
   };
 }
