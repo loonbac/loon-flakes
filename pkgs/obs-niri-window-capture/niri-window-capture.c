@@ -56,6 +56,7 @@ typedef struct {
   gboolean video_showing;
   gboolean audio_showing;
   gboolean capture_audio;
+  gboolean audio_logged;
   /* Tracker-thread only (serial the video child currently targets). */
   guint64 applied_serial;
   GDBusConnection *thread_db;
@@ -813,6 +814,24 @@ static bool source_audio_render(void *data, uint64_t *ts_out,
             memcpy(dst, src, sizeof(float) * AUDIO_OUTPUT_FRAMES);
         }
       }
+      if (!capture->audio_logged) {
+        float peak = 0.0f;
+        for (size_t ch = 0; ch < channels; ch++) {
+          float *samples = audio_output->output[0].data[ch];
+          if (samples != NULL) {
+            for (size_t f = 0; f < AUDIO_OUTPUT_FRAMES; f++) {
+              float a = samples[f] < 0 ? -samples[f] : samples[f];
+              if (a > peak)
+                peak = a;
+            }
+          }
+        }
+        if (peak > 0.0001f) {
+          capture->audio_logged = TRUE;
+          blog(LOG_INFO, "[niri-application-capture] audio flowing: %s",
+               obs_source_get_name(capture->source));
+        }
+      }
       *ts_out = ts;
       success = true;
     }
@@ -830,6 +849,7 @@ typedef struct {
   obs_data_t *settings;
   GMutex mutex;
   gboolean showing;
+  gboolean audio_logged;
 } audio_capture_data_t;
 
 static const char *audio_source_name(void *unused) {
@@ -876,9 +896,12 @@ static void audio_source_defaults(obs_data_t *settings) {
   obs_data_set_default_string(settings, "TargetName", "");
 }
 
-/* Fill the target list with the process names of apps currently playing
- * audio, from a pw-dump snapshot. The saved selection is kept as an item
- * even when that app is not running right now. */
+/* Fill the target list with the process names of apps that have an
+ * audio output stream right now, from a pw-dump snapshot. Stream nodes
+ * often lack application.process.binary (e.g. Java/Minecraft), which
+ * lives on their Client object, so streams are joined with clients by
+ * client.id. The saved selection is kept as an item even when that app
+ * is not running right now. */
 static void populate_audio_apps(obs_property_t *list, const char *current) {
   GHashTable *seen =
       g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
@@ -892,36 +915,82 @@ static void populate_audio_apps(obs_property_t *list, const char *current) {
                                            G_SUBPROCESS_FLAGS_STDERR_SILENCE,
                                        &error, "pw-dump", NULL);
   gchar *out = NULL;
+  JsonParser *parser = NULL;
+  JsonArray *nodes = NULL;
   if (proc != NULL &&
       g_subprocess_communicate_utf8(proc, NULL, NULL, &out, NULL, &error)) {
-    JsonParser *parser = json_parser_new();
+    parser = json_parser_new();
     if (json_parser_load_from_data(parser, out, -1, &error)) {
-      JsonArray *nodes = json_node_get_array(json_parser_get_root(parser));
-      if (nodes != NULL) {
-        for (guint i = 0; i < json_array_get_length(nodes); i++) {
-          JsonObject *node = json_array_get_object_element(nodes, i);
-          JsonObject *info =
-              node != NULL ? json_object_get_object_member(node, "info") : NULL;
-          JsonObject *props =
-              info != NULL ? json_object_get_object_member(info, "props") : NULL;
-          if (props == NULL)
-            continue;
-          const gchar *media_class =
-              json_object_get_string_member(props, "media.class");
-          const gchar *binary = json_object_get_string_member(
-              props, "application.process.binary");
-          if (binary == NULL || binary[0] == '\0' || media_class == NULL ||
-              strstr(media_class, "Audio") == NULL)
-            continue;
-          if (!g_hash_table_contains(seen, binary)) {
-            obs_property_list_add_string(list, binary, binary);
-            g_hash_table_add(seen, g_strdup(binary));
-          }
-        }
+      JsonNode *root = json_parser_get_root(parser);
+      nodes = root != NULL ? json_node_get_array(root) : NULL;
+    }
+  }
+
+  if (nodes != NULL) {
+    GHashTable *clients = g_hash_table_new_full(g_direct_hash,
+                                                g_direct_equal, NULL, g_free);
+    for (guint i = 0; i < json_array_get_length(nodes); i++) {
+      JsonObject *obj = json_array_get_object_element(nodes, i);
+      const gchar *type =
+          obj != NULL ? json_object_get_string_member(obj, "type") : NULL;
+      if (type == NULL || strcmp(type, "PipeWire:Interface:Client") != 0)
+        continue;
+      JsonObject *info = json_object_get_object_member(obj, "info");
+      JsonObject *props =
+          info != NULL ? json_object_get_object_member(info, "props") : NULL;
+      const gchar *binary =
+          props != NULL ? json_object_get_string_member(
+                              props, "application.process.binary")
+                        : NULL;
+      if (binary != NULL && binary[0] != '\0') {
+        gint64 cid = json_object_get_int_member(obj, "id");
+        g_hash_table_insert(clients, GINT_TO_POINTER((gint)cid),
+                            g_strdup(binary));
       }
     }
-    g_object_unref(parser);
+
+    for (guint i = 0; i < json_array_get_length(nodes); i++) {
+      JsonObject *obj = json_array_get_object_element(nodes, i);
+      const gchar *type =
+          obj != NULL ? json_object_get_string_member(obj, "type") : NULL;
+      if (type == NULL || strcmp(type, "PipeWire:Interface:Node") != 0)
+        continue;
+      JsonObject *info = json_object_get_object_member(obj, "info");
+      JsonObject *props =
+          info != NULL ? json_object_get_object_member(info, "props") : NULL;
+      if (props == NULL)
+        continue;
+      const gchar *media_class =
+          json_object_get_string_member(props, "media.class");
+      if (media_class == NULL ||
+          strcmp(media_class, "Stream/Output/Audio") != 0)
+        continue;
+
+      const gchar *candidate =
+          json_object_get_string_member(props, "application.process.binary");
+      if (candidate == NULL) {
+        gint64 cid = json_object_get_int_member(props, "client.id");
+        candidate = g_hash_table_lookup(clients, GINT_TO_POINTER((gint)cid));
+      }
+      if (candidate == NULL) {
+        const gchar *node_name =
+            json_object_get_string_member(props, "node.name");
+        if (node_name != NULL && strchr(node_name, '.') == NULL)
+          candidate = node_name;
+      }
+      if (candidate == NULL || candidate[0] == '\0' ||
+          candidate[0] == '.')
+        continue;
+      if (!g_hash_table_contains(seen, candidate)) {
+        obs_property_list_add_string(list, candidate, candidate);
+        g_hash_table_add(seen, g_strdup(candidate));
+      }
+    }
+    g_hash_table_destroy(clients);
   }
+
+  if (parser != NULL)
+    g_object_unref(parser);
   if (error != NULL)
     g_clear_error(&error);
   g_free(out);
@@ -1004,6 +1073,24 @@ static bool audio_source_audio_render(void *data, uint64_t *ts_out,
           float *src = child_audio.output[mix].data[ch];
           if (dst != NULL && src != NULL)
             memcpy(dst, src, sizeof(float) * AUDIO_OUTPUT_FRAMES);
+        }
+      }
+      if (!capture->audio_logged) {
+        float peak = 0.0f;
+        for (size_t ch = 0; ch < channels; ch++) {
+          float *samples = audio_output->output[0].data[ch];
+          if (samples != NULL) {
+            for (size_t f = 0; f < AUDIO_OUTPUT_FRAMES; f++) {
+              float a = samples[f] < 0 ? -samples[f] : samples[f];
+              if (a > peak)
+                peak = a;
+            }
+          }
+        }
+        if (peak > 0.0001f) {
+          capture->audio_logged = TRUE;
+          blog(LOG_INFO, "[niri-application-capture] audio flowing: %s",
+               obs_source_get_name(capture->source));
         }
       }
       *ts_out = ts;
