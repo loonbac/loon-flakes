@@ -799,8 +799,21 @@ static bool source_audio_render(void *data, uint64_t *ts_out,
       !obs_source_audio_pending(audio)) {
     const uint64_t ts = obs_source_get_audio_timestamp(audio);
     if (ts != 0) {
+      struct obs_source_audio_mix child_audio;
+      obs_source_get_audio_mix(audio, &child_audio);
+      /* libobs never copies audio_data back: the samples must land in
+       * the caller's buffers, not just have their pointers swapped. */
+      for (size_t mix = 0; mix < MAX_AUDIO_MIXES; mix++) {
+        if ((mixers & (1u << mix)) == 0)
+          continue;
+        for (size_t ch = 0; ch < channels; ch++) {
+          float *dst = audio_output->output[mix].data[ch];
+          float *src = child_audio.output[mix].data[ch];
+          if (dst != NULL && src != NULL)
+            memcpy(dst, src, sizeof(float) * AUDIO_OUTPUT_FRAMES);
+        }
+      }
       *ts_out = ts;
-      obs_source_get_audio_mix(audio, audio_output);
       success = true;
     }
   }
@@ -981,8 +994,19 @@ static bool audio_source_audio_render(void *data, uint64_t *ts_out,
   if (audio != NULL && !obs_source_audio_pending(audio)) {
     const uint64_t ts = obs_source_get_audio_timestamp(audio);
     if (ts != 0) {
+      struct obs_source_audio_mix child_audio;
+      obs_source_get_audio_mix(audio, &child_audio);
+      for (size_t mix = 0; mix < MAX_AUDIO_MIXES; mix++) {
+        if ((mixers & (1u << mix)) == 0)
+          continue;
+        for (size_t ch = 0; ch < channels; ch++) {
+          float *dst = audio_output->output[mix].data[ch];
+          float *src = child_audio.output[mix].data[ch];
+          if (dst != NULL && src != NULL)
+            memcpy(dst, src, sizeof(float) * AUDIO_OUTPUT_FRAMES);
+        }
+      }
       *ts_out = ts;
-      obs_source_get_audio_mix(audio, audio_output);
       success = true;
     }
   }
@@ -995,9 +1019,10 @@ bool obs_module_load(void) {
   static struct obs_source_info source_info = {
       .id = "niri-window-capture-source",
       .type = OBS_SOURCE_TYPE_INPUT,
-      /* Composite sources must not carry OBS_SOURCE_AUDIO (libobs rejects
-       * the registration); like scenes, audio goes through audio_render. */
-      .output_flags = OBS_SOURCE_VIDEO | OBS_SOURCE_COMPOSITE |
+      /* AUDIO without COMPOSITE: libobs rejects that combination, and
+       * the mixer only lists AUDIO sources. audio_render forwards the
+       * child mix. */
+      .output_flags = OBS_SOURCE_VIDEO | OBS_SOURCE_AUDIO |
                       OBS_SOURCE_CUSTOM_DRAW | OBS_SOURCE_DO_NOT_DUPLICATE,
       .get_name = source_name,
       .create = source_create,
@@ -1018,9 +1043,7 @@ bool obs_module_load(void) {
   static struct obs_source_info audio_info = {
       .id = "niri-audio-capture-source",
       .type = OBS_SOURCE_TYPE_INPUT,
-      /* Like scenes: composite without the AUDIO flag, audio_render does
-       * the work (libobs rejects COMPOSITE|AUDIO). */
-      .output_flags = OBS_SOURCE_COMPOSITE | OBS_SOURCE_DO_NOT_DUPLICATE,
+      .output_flags = OBS_SOURCE_AUDIO | OBS_SOURCE_DO_NOT_DUPLICATE,
       .get_name = audio_source_name,
       .create = audio_source_create,
       .destroy = audio_source_destroy,
