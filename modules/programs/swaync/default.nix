@@ -10,6 +10,17 @@
 { config, lib, pkgs, ... }:
 
 {
+  # Popup click-through: notifications render above everything but take no
+  # pointer input, so they never trap the mouse during fullscreen games.
+  # The control center is a separate window and stays interactive.
+  nixpkgs.overlays = [
+    (final: prev: {
+      swaynotificationcenter = prev.swaynotificationcenter.overrideAttrs (old: {
+        patches = (old.patches or [ ]) ++ [ ./click-through.patch ];
+      });
+    })
+  ];
+
   environment.systemPackages = with pkgs; [
     swaynotificationcenter
   ];
