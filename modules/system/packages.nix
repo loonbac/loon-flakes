@@ -4,6 +4,21 @@
 { lib, pkgs, helium-browser, antigravity-cli, antigravity-ide, port, loonLaunch, ... }:
 let
   accentWallpaper = pkgs.callPackage ../../pkgs/accent-wallpaper { };
+
+  # Antigravity IDE (Electron) no identifica el keyring del sistema bajo
+  # niri: XDG_CURRENT_DESKTOP=niri no es un entorno que su detección
+  # reconozca (ni GNOME ni KDE) y aborta con "An OS keyring couldn't be
+  # identified". gnome-keyring sí está activo y desbloqueado en la sesión
+  # (services.gnome.gnome-keyring), así que se fuerza el backend con la
+  # flag de Electron en el wrapper, sin tocar el paquete del flake.
+  antigravityIde = pkgs.symlinkJoin {
+    name = "antigravity-ide-gnome-keyring";
+    paths = [ antigravity-ide ];
+    nativeBuildInputs = [ pkgs.makeWrapper ];
+    postBuild = ''
+      wrapProgram $out/bin/antigravity-ide --add-flags "--password-store=gnome-libsecret"
+    '';
+  };
   codexLatest = pkgs.writeShellApplication {
     name = "codex";
     runtimeInputs = [ pkgs.nodejs ];
