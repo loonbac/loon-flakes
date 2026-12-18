@@ -1,7 +1,7 @@
 project(
   'obs-niri-window-capture',
   'c',
-  version: '0.2.0',
+  version: '0.3.0',
   default_options: ['c_std=gnu11', 'warning_level=2'],
 )
 
@@ -12,6 +12,7 @@ shared_library(
   dependencies: [
     meson.get_compiler('c').find_library('obs'),
     dependency('gio-2.0'),
+    dependency('libpipewire-0.3'),
   ],
   install: true,
   install_dir: join_paths(get_option('libdir'), 'obs-plugins'),

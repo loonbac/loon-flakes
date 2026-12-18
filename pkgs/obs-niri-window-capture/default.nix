@@ -6,12 +6,12 @@
   pkg-config,
   obs-studio,
   glib,
-  niri,
+  pipewire,
 }:
 
 stdenv.mkDerivation {
   pname = "obs-niri-window-capture";
-  version = "0.2.0";
+  version = "0.3.0";
 
   src = ./.;
 
@@ -21,18 +21,14 @@ stdenv.mkDerivation {
     pkg-config
   ];
 
-  postPatch = ''
-    substituteInPlace niri-window-capture.c \
-      --replace-fail '@niriBin@' '${lib.getExe niri}'
-  '';
-
   buildInputs = [
     obs-studio
     glib
+    pipewire
   ];
 
   meta = {
-    description = "Persistent application capture for OBS through niri's dynamic cast target";
+    description = "Windows-style application capture (video + audio) for OBS through niri's direct ScreenCast interface";
     homepage = "https://github.com/niri-wm/niri/wiki/Screencasting";
     license = lib.licenses.gpl2Plus;
     platforms = lib.platforms.linux;
