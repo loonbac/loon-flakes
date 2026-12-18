@@ -1,7 +1,7 @@
 project(
   'obs-niri-window-capture',
   'c',
-  version: '0.3.0',
+  version: '0.3.1',
   default_options: ['c_std=gnu11', 'warning_level=2'],
 )
 

@@ -812,9 +812,10 @@ bool obs_module_load(void) {
   static struct obs_source_info source_info = {
       .id = "niri-window-capture-source",
       .type = OBS_SOURCE_TYPE_INPUT,
-      .output_flags = OBS_SOURCE_VIDEO | OBS_SOURCE_AUDIO |
-                      OBS_SOURCE_COMPOSITE | OBS_SOURCE_CUSTOM_DRAW |
-                      OBS_SOURCE_DO_NOT_DUPLICATE,
+      /* Composite sources must not carry OBS_SOURCE_AUDIO (libobs rejects
+       * the registration); like scenes, audio goes through audio_render. */
+      .output_flags = OBS_SOURCE_VIDEO | OBS_SOURCE_COMPOSITE |
+                      OBS_SOURCE_CUSTOM_DRAW | OBS_SOURCE_DO_NOT_DUPLICATE,
       .get_name = source_name,
       .create = source_create,
       .destroy = source_destroy,
