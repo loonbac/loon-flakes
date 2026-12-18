@@ -135,7 +135,7 @@ in
     # instalar la nueva no cambiaba nada porque nunca ganaba. Si alguna unidad
     # de sistema necesita el binario, se declara en esa unidad, no aquí.
     helium-browser
-    antigravity-ide
+    antigravityIde
     antigravity-cli
     grok-cli
     codexLatest
