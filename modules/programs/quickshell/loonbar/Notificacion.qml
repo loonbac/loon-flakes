@@ -101,6 +101,9 @@ Rectangle {
             width: columna.width
             spacing: 12
 
+            // Sin fondo de color: el alfa del icono (PNG transparente) debe
+            // verse sobre la tarjeta. El Rectangle queda solo como marco de
+            // recorte redondeado para iconos opacos.
             Rectangle {
                 id: avatar
 
@@ -108,7 +111,7 @@ Rectangle {
                 height: 56
                 radius: 12
                 clip: true
-                color: paleta.alfa(paleta.foreground, 0.08)
+                color: "transparent"
                 visible: !raiz.esPreview && imagenAvatar.status === Image.Ready
 
                 Image {
