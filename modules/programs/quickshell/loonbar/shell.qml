@@ -94,7 +94,7 @@ ShellRoot {
         color: "transparent"
         focusable: false
         mask: Region {}
-        visible: servidor.trackedNotifications.count > 0
+        visible: servidor.trackedNotifications.values.length > 0
 
         WlrLayershell.namespace: "loon:notificaciones"
         exclusionMode: ExclusionMode.Ignore
