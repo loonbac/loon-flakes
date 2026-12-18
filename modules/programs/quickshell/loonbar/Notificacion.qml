@@ -73,9 +73,8 @@ Rectangle {
         triggeredOnStart: false
 
         onTriggered: {
-            // Untrack first: expire() destroys the object synchronously,
-            // so touching it afterwards logs an error.
-            raiz.notificacion.tracked = false;
+            // expire() closes and the server drops it from the tracked
+            // pool itself; touching the object afterwards errors.
             raiz.notificacion.expire();
         }
     }
