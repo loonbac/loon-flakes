@@ -78,14 +78,12 @@ ShellRoot {
         id: ventanaNotificaciones
 
         anchors {
-            top: true
+            bottom: true
             right: true
         }
 
-        // 56 px es el alto de reposo de la barra (ver Barra.qml): el popup
-        // cuelga debajo, sin estorbar al juego que haya detrás.
         margins {
-            top: 62
+            bottom: 12
             right: 12
         }
 
