@@ -14,6 +14,33 @@ Rectangle {
     required property var notificacion
     property var paleta: null
 
+    // Entrada/salida animadas: fundido + desplazamiento desde la derecha.
+    // La salida espera al fundido antes de expirar para no cortar en seco.
+    property bool entrando: false
+    property bool saliendo: false
+
+    opacity: entrando && !saliendo ? 1 : 0
+
+    Behavior on opacity {
+        NumberAnimation {
+            duration: 220
+            easing.type: Easing.OutCubic
+        }
+    }
+
+    transform: Translate {
+        x: entrando && !saliendo ? 0 : 24
+
+        Behavior on x {
+            NumberAnimation {
+                duration: 250
+                easing.type: Easing.OutCubic
+            }
+        }
+    }
+
+    Component.onCompleted: entrando = true
+
     implicitWidth: 400
     implicitHeight: columna.implicitHeight + 24
     radius: 16
@@ -70,6 +97,20 @@ Rectangle {
     Timer {
         interval: raiz.notificacion.expireTimeout > 0 ? raiz.notificacion.expireTimeout : 5000
         running: true
+        triggeredOnStart: false
+
+        onTriggered: {
+            // Start the fade-out; the exit timer expires it once faded.
+            raiz.saliendo = true;
+            timerSalida.start();
+        }
+    }
+
+    Timer {
+        id: timerSalida
+
+        interval: 230
+        running: false
         triggeredOnStart: false
 
         onTriggered: {
