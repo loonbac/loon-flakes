@@ -635,11 +635,11 @@ y `cert` (solo claves), leído de `modules/services/openssh/ssh-auth-mode`.
     perder entradas añadidas a mano (ocurrió con 15 overrides). Aplicar, comprobar, y cerrar sesión
     antes de editar a mano si hace falta. Verificado que persiste tras `pi -p`.
 - **MCP `dataimpulse`** (proxy residencial para páginas que bloquean o cambian por región).
-  Server propio en `~/mcp/dataimpulse` (Node ESM, stdio, `@modelcontextprotocol/sdk` + `undici`
+  Server propio en `~/Proyectos/dataimpulse` (Node ESM, stdio, `@modelcontextprotocol/sdk` + `undici`
   + `zod`): `fetch_page(url, country?, city?, session?, raw?)` y
   `check_exit_ip(country?, session?)`. Nix declara solo el wrapper
-  `~/mcp/dataimpulse/run.sh` en el catálogo local; las credenciales viven en
-  `~/mcp/dataimpulse/.env` (0600) y el wrapper las exporta **solo a ese proceso hijo**.
+  `~/Proyectos/dataimpulse/run.sh` en el catálogo local; las credenciales viven en
+  `~/Proyectos/dataimpulse/.env` (0600) y el wrapper las exporta **solo a ese proceso hijo**.
   Regla dura: nunca `HTTP_PROXY`/`HTTPS_PROXY` globales (shell, config de agente, archivo):
   ruteaban todo el tráfico de API por una IP residencial y quemaban el plan.
   - DataImpulse: `gw.dataimpulse.com`, rotating HTTP 823 (SOCKS5 824), sticky 10000-20000;
@@ -651,7 +651,7 @@ y `cert` (solo claves), leído de `modules/services/openssh/ssh-auth-mode`.
   - Verificado 2026-10-22: tres salidas distintas (`sin país` 187.95.17.122, `ar`
     207.191.167.135, `es` 154.60.231.34), `api.country.is` devuelve AR/ES acorde, dos
     llamadas con el mismo `sessid` repiten IP, y `pi mcp list` reporta `dataimpulse:
-    connected, 2 tools`. Actualizar dependencias: `cd ~/mcp/dataimpulse && npm install`.
+    connected, 2 tools`. Actualizar dependencias: `cd ~/Proyectos/dataimpulse && npm install`.
 ---
 
 ## Lecciones aprendidas (gotchas)

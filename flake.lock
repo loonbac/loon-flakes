@@ -177,11 +177,11 @@
         "port-plugins": "port-plugins"
       },
       "locked": {
-        "lastModified": 1796833283,
-        "narHash": "sha256-WFHpg99AGCCeKLqMaZEcg9skpWujHF8KRJfKAzOlde8=",
+        "lastModified": 1797632884,
+        "narHash": "sha256-ixfk+EFI5kPM6WeuS3iDln2qXhOreK8qnGNoA+GNuMI=",
         "owner": "loonbac",
         "repo": "port",
-        "rev": "042efea79327f74d9ead6bed6a9612428865ba66",
+        "rev": "b43dc2b0bec62bf29029e83ae478d73be3d1948a",
         "type": "github"
       },
       "original": {

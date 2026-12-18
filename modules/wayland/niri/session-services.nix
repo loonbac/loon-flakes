@@ -106,6 +106,20 @@ in
     pathConfig.PathModified = [ "${config.loon.home}/Videos/Wallpapers" ];
   };
 
+  # Google Drive como partición de red (rclone mount): los archivos se
+  # leen/escriben en streaming contra la nube, sin descargar el Drive.
+  # La caché VFS queda acotada (512M / 48h) para que el disco local no se
+  # llene con la actividad de lectura. No arranca hasta que existe la
+  # configuración del remoto (el OAuth se crea una vez, aparte).
+  systemd.user.services.rclone-gdrive = sessionUnit // {
+    description = "Google Drive montado con rclone (caché mínima acotada)";
+    unitConfig.ConditionPathExists = "${config.loon.home}/.config/rclone/rclone.conf";
+    serviceConfig = resilientService // {
+      ExecStartPre = "${pkgs.coreutils}/bin/mkdir -p ${config.loon.home}/GoogleDrive";
+      ExecStart = "${pkgs.rclone}/bin/rclone mount gdrive: ${config.loon.home}/GoogleDrive --vfs-cache-mode minimal --vfs-cache-max-size 512M --vfs-cache-max-age 48h --dir-cache-time 12h --attr-timeout 12h --poll-interval 0 --buffer-size 16M --drive-chunk-size 64M --umask 022";
+    };
+  };
+
   systemd.user.services.udiskie = sessionUnit // {
     description = "Automontaje de medios extraíbles de la sesión Niri";
     serviceConfig = resilientService // {
