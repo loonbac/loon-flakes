@@ -1,0 +1,16 @@
+--- a/src/pipewire.c
++++ b/src/pipewire.c
+@@ -959,7 +959,12 @@
+ 	// Workaround for kwin behaviour pre 5.27.5
+ 	// Workaround for mutter behaviour pre GNOME 43
+ 	// Only check this if !SPA_META_Header, once supported platforms update.
+-	has_buffer = buffer->datas[0].chunk->size != 0;
++	/* niri leaves chunk->size at 0 until the first frame is queued,
++	 * which skipped every dmabuf import here and made the stream
++	 * renegotiate modifiers forever (black source). For DMA-BUF the
++	 * fd is what matters at pool-creation time. */
++	has_buffer = buffer->datas[0].type == SPA_DATA_DmaBuf ? buffer->datas[0].fd >= 0
++							     : buffer->datas[0].chunk->size != 0;
+ 	if (!has_buffer)
+ 		return;
+ 

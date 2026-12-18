@@ -26,9 +26,10 @@ stdenv.mkDerivation (finalAttrs: {
     hash = "sha256-CCzeK5JyCWnIcty5xaDV5uCxvrMVx50f8SoLZnlF658=";
   };
 
-  # Offer only the linear dmabuf modifier: NVIDIA implicit tiled modifiers
-  # from niri casts fail gs import and Renegotiate forever (black source).
-  patches = [ ./linear-modifier.patch ];
+  # niri casts leave chunk->size 0 until the first frame, which made the
+  # early dmabuf import skip every buffer and renegotiate forever (black
+  # source). Import by fd instead for DMA-BUF.
+  patches = [ ./dmabuf-chunk-size.patch ];
 
   nativeBuildInputs = [ cmake ninja pkg-config ];
   buildInputs = [ obs-studio pipewire libdrm libGL.dev ];
