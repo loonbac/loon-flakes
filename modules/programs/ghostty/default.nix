@@ -6,6 +6,9 @@
 # Edita el archivo config de este repo y corre `rebuild`.
 { config, lib, pkgs, ... }:
 
+let
+  tc = import ../../lib/tmpfiles.nix { inherit config; };
+in
 {
   # Config y shaders gestionados por NixOS: ghostty los lee desde el home (symlinks).
   environment.etc."ghostty/config".source = pkgs.replaceVars ./config { home = config.loon.home; };
@@ -15,8 +18,8 @@
   # Ruta absoluta: systemd no expande "~" en tmpfiles.
   systemd.tmpfiles.rules = [
     "d ${config.loon.home}/.config/ghostty 0755 ${config.loon.username} users -"
-    "L+ ${config.loon.home}/.config/ghostty/config - - - - /etc/ghostty/config"
+    (tc.etcConfigLink "ghostty/config" "ghostty/config")
     "d ${config.loon.home}/.config/ghostty/shaders 0755 ${config.loon.username} users -"
-    "L+ ${config.loon.home}/.config/ghostty/shaders/smooth_cursor.glsl - - - - /etc/ghostty/shaders/smooth_cursor.glsl"
+    (tc.etcConfigLink "ghostty/shaders/smooth_cursor.glsl" "ghostty/shaders/smooth_cursor.glsl")
   ];
 }
