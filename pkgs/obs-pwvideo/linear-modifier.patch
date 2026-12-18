@@ -1,0 +1,28 @@
+--- a/src/pipewire.c
++++ b/src/pipewire.c
+@@ -599,17 +599,14 @@
+ 		    !drm_format_available(obs_pw_video_format.drm_format, drm_formats, n_drm_formats))
+ 			continue;
+ 
+-		size_t n_modifiers;
+-		uint64_t *modifiers = NULL;
+-		if (gs_query_dmabuf_modifiers_for_format(obs_pw_video_format.drm_format, &modifiers, &n_modifiers)) {
+-			da_push_back_array(info->modifiers, modifiers, n_modifiers);
+-		}
+-		bfree(modifiers);
+-
+-		if (dmabuf_flags & GS_DMABUF_FLAG_IMPLICIT_MODIFIERS_SUPPORTED) {
+-			uint64_t modifier_implicit = DRM_FORMAT_MOD_INVALID;
+-			da_push_back(info->modifiers, &modifier_implicit);
+-		}
++		/* Offer only the linear modifier. NVIDIA implicit tiled
++		 * modifiers from niri window casts fail gs dmabuf import
++		 * (texture creation returns NULL, the stream removes the
++		 * modifier and renegotiates forever), leaving the source
++		 * black. Linear buffers import fine. */
++		(void)dmabuf_flags;
++		uint64_t modifier_linear = DRM_FORMAT_MOD_INVALID;
++		da_push_back(info->modifiers, &modifier_linear);
+ 	}
+ 	obs_leave_graphics();
+ 
