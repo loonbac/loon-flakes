@@ -5,6 +5,8 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Quickshell.Wayland
+import Quickshell.Services.Notifications
 
 // Los menus contextuales de la bandeja se dibujan con QtWidgets. UseQApplication
 // los habilita; RespectSystemStyle conserva QT_STYLE_OVERRIDE para que Adwaita-Dark
@@ -53,6 +55,68 @@ ShellRoot {
             Barra {
                 paleta: paletaGlobal
                 estado: estadoGlobal
+            }
+        }
+    }
+
+    // Notificaciones del propio Quickshell (sustituyen a SwayNC): el
+    // servidor DBus lo registra esta ventana; el popup va bajo la barra,
+    // es click-through (máscara vacía) y se cierra solo. Sin centro de
+    // control ni historial: lo que no se ve a tiempo, a la app.
+    NotificationServer {
+        id: servidor
+
+        bodySupported: true
+        keepOnReload: true
+
+        onNotification: function (notificacion) {
+            notificacion.tracked = true;
+        }
+    }
+
+    PanelWindow {
+        id: ventanaNotificaciones
+
+        anchors {
+            top: true
+            right: true
+        }
+
+        // 56 px es el alto de reposo de la barra (ver Barra.qml): el popup
+        // cuelga debajo, sin estorbar al juego que haya detrás.
+        margins {
+            top: 62
+            right: 12
+        }
+
+        implicitWidth: 400
+        implicitHeight: columnaNotificaciones.implicitHeight
+        color: "transparent"
+        focusable: false
+        mask: Region {}
+        visible: servidor.trackedNotifications.count > 0
+
+        WlrLayershell.namespace: "loon:notificaciones"
+        WlrLayershell.exclusionMode: WlrLayershell.ExclusionMode.Ignore
+        WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+
+        Column {
+            id: columnaNotificaciones
+
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: parent.top
+            spacing: 8
+
+            Repeater {
+                model: servidor.trackedNotifications
+
+                delegate: Notificacion {
+                    required property var modelData
+
+                    notificacion: modelData
+                    paleta: paletaGlobal
+                }
             }
         }
     }
