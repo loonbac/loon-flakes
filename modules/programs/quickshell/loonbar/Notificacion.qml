@@ -73,8 +73,10 @@ Rectangle {
         triggeredOnStart: false
 
         onTriggered: {
-            raiz.notificacion.expire();
+            // Untrack first: expire() destroys the object synchronously,
+            // so touching it afterwards logs an error.
             raiz.notificacion.tracked = false;
+            raiz.notificacion.expire();
         }
     }
 }
