@@ -265,8 +265,6 @@ let
         ${pkgs.python3}/bin/python3 ${pythonScript} apps "obs-aitum-vertical" "Aitum/obs-vertical-canvas" "$aitum_local" "" >> "$RUN_LOG" 2>&1 || true
         audiomonitor_local="$(version_from_file "$FLAKE_CACHE/pkgs/obs-audio-monitor" 2>> "$RUN_LOG" || true)"
         ${pkgs.python3}/bin/python3 ${pythonScript} apps "obs-audio-monitor" "exeldro/obs-audio-monitor" "$audiomonitor_local" "" >> "$RUN_LOG" 2>&1 || true
-        pngtuber_local="$(version_from_file "$FLAKE_CACHE/pkgs/pngtuber-remix" 2>> "$RUN_LOG" || true)"
-        ${pkgs.python3}/bin/python3 ${pythonScript} apps "PNGTuber Remix" "MudkipWorld/PNGTuber-Remix" "$pngtuber_local" "v" >> "$RUN_LOG" 2>&1 || true
         ${pkgs.python3}/bin/python3 ${pythonScript} kernel "$FLAKE_CACHE/pkgs/cachyos-eac/sources.json" >> "$RUN_LOG" 2>&1 || true
 
         # Si ambos árboles son idénticos a los del último éxito, no es

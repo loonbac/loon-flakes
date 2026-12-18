@@ -41,8 +41,6 @@ let
 in
 {
   loon.programs.obs-studio.enable = true;
-  # PNGTuber Remix: app de PNGTubing para el avatar de stream.
-  environment.systemPackages = [ (pkgs.callPackage ../../pkgs/pngtuber-remix { }) ];
   programs.obs-pwvideo.enable = true;
 
   # El PC es la máquina de streaming: OBS captura `pear_twitch.monitor`.
