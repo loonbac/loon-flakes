@@ -41,9 +41,9 @@ THIRD_PARTY = [
     r"equibop", r"pear-desktop", r"cargo-target-cache", r"anydesk",
     r"^port-",
     r"win11osx-cursor",
-    # Propios/derivados: kernel CachyOS-EAC y sus modulos, pngtuber-remix y
-    # nwg-displays (lo sobreescribimos en niri/default.nix).
-    r"^linux-cachyos-eac", r"^pngtuber-remix", r"^nwg-displays",
+    # Propios/derivados: kernel CachyOS-EAC y sus modulos, y nwg-displays
+    # (lo sobreescribimos en niri/default.nix).
+    r"^linux-cachyos-eac", r"^nwg-displays",
 ]
 
 TRANSIENT = re.compile(

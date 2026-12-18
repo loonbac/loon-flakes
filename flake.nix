@@ -100,8 +100,6 @@
 
       obsPwvideoPackage = pkgs.callPackage ./pkgs/obs-pwvideo { };
 
-      pngtuberRemix = pkgsUnfree.callPackage ./pkgs/pngtuber-remix { };
-
       # "compilación final": como `cargo build` junta todos los crates,
       # aquí juntamos hosts + módulos en una configuración completa.
       # `specialArgs` pasa paquetes de otros flakes (helium-browser) a los módulos.
@@ -167,7 +165,6 @@
         win11osx-cursor = pkgs.callPackage ./pkgs/win11osx-cursor { };
         helium-browser = helium-browser.packages.${system}.default;
         nixos-updates = pkgs.callPackage ./pkgs/nixos-updates { };
-        pngtuber-remix = pngtuberRemix;
         nixos-ssh = pkgs.callPackage ./pkgs/nixos-ssh { };
         # La TUI de port tal como la usa el sistema. Se declara aquí para que la
         # caché binaria (Cachix) publique exactamente esta derivación: el flake

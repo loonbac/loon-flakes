@@ -398,16 +398,6 @@ Gentle Shell también viene declarado: por defecto siempre lo último
 avanza, `--channel X` cambia (apunta el .nix para que dure) y `--rollback`
 vuelve a la versión anterior.
 
-### PNGTuber Remix
-
-PNGTuber Remix 1.4.7 (Godot) se instala solo en `nixos-pc` como reemplazo de
-Veadotube Mini. El ZIP del release trae el binario, el `.pck` y los plugins
-nativos; el paquete lo envuelve con las librerías de GPU/audio del sistema.
-La versión y el hash viven en `pkgs/pngtuber-remix/default.nix` y los mueve
-`nixos-updates apps-apply` dentro de `rebuild update` (registro en
-`pkgs/nixos-updates/apps.json`), no una mano. Se activa solo en
-`hosts/nixos-pc/streaming.nix`.
-
 ### Fuente de video PipeWire para OBS
 
 `obs-pwvideo` agrega a OBS una fuente genérica de video PipeWire (sirve para
@@ -484,8 +474,6 @@ disposición y cuentas después de formatear, guarda en privado:
 - `~/.config/obs-studio/global.ini`, `user.ini` y, si personalizaste su panel,
   `plugin_config/audio-monitor/config.json`.
 - `~/OBS/Escenas/`: HTML, imágenes y archivos locales de tus fuentes.
-- Los personajes/models de PNGTuber Remix que hayas creado (guárdalos desde la
-  propia app; viven bajo `~/.local/share/godot/app_userdata/`).
 
 Equibop y Pear: puedes iniciar sesión de nuevo; si quieres evitarlo, sus datos
 privados están en `~/.config/equibop` y `~/.config/YouTube Music`. Los audios
@@ -727,7 +715,7 @@ dejando el resto transparente.
 **Programas que expone el flake**: `rebuild`, `loon-launch`, `niri-cycle`,
 `helium-browser`, `gentle-ai`, `engram`,
 `engram-update`, `pi`, `gentle-ai-bootstrap`, `gentle-stack-update`,
-`pngtuber-remix` y `obs-pwvideo`.
+`obs-pwvideo`.
 
 **VS Code Insiders**: el flake original solo publica un archivito (`meta.json`
 con versión + código + enlace, actualizado a diario). Lo leemos y construimos
