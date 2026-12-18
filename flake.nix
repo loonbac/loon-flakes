@@ -158,6 +158,7 @@
         loon-launch = loonLaunch;
         niri-cycle = pkgs.callPackage ./pkgs/niri-cycle { };
         accent-wallpaper = pkgs.callPackage ./pkgs/accent-wallpaper { };
+        wallpaper-1080p = pkgs.callPackage ./pkgs/wallpaper-1080p { };
         mpvpaper-wallpaper = pkgs.callPackage ./pkgs/mpvpaper-wallpaper {
           accent-wallpaper = pkgs.callPackage ./pkgs/accent-wallpaper { };
         };
