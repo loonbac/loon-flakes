@@ -74,7 +74,9 @@ Rectangle {
         Text {
             width: parent.width
             text: raiz.notificacion.body
-            color: paleta.muted
+            // muted sits at ~3.8:1 on surface (unreadable small text);
+            // faded foreground keeps hierarchy with far better contrast.
+            color: Qt.alpha(paleta.foreground, 0.82)
             font.family: paleta.familia
             font.pixelSize: paleta.tamanoTexto
             wrapMode: Text.Wrap
@@ -86,7 +88,7 @@ Rectangle {
         Text {
             width: parent.width
             text: raiz.notificacion.appName
-            color: paleta.muted
+            color: Qt.alpha(paleta.foreground, 0.55)
             font.family: paleta.familia
             font.pixelSize: 11
             elide: Text.ElideRight
