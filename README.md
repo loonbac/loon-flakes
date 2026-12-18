@@ -414,16 +414,20 @@ El PC también trae `obs-pipewire-audio-capture`: fuentes PipeWire para grabar
 por separado una app, una entrada o una salida de audio. Solo declarado en
 `streaming.nix`; no afecta a otras máquinas.
 
-El PC incluye además la fuente **Captura de aplicación (Niri)**: lista todas
-las ventanas y recuerda la app por su nombre interno. Usa el mecanismo oficial
-de niri: autorizas una sola vez al crear la fuente y después OBS la restaura
-sola. Si la app está cerrada, la fuente queda vacía; cuando la abres, se
-reconecta sola.
+El PC incluye además la fuente **Captura de aplicación (Niri)**, pensada para
+funcionar como la captura de ventana de Windows: eliges la ventana una vez en
+sus propiedades (se recuerda por su nombre interno y título) y la fuente
+captura su video **y su audio** sin abrir ningún diálogo del sistema. Si la
+app está cerrada, la fuente queda vacía —sin preguntar nada— y se conecta
+sola cuando la abres (y se reconecta si la vuelves a abrir).
 
-Es la forma estándar de capturar apps completas en `nixos-pc`. No necesita
-nada por programa y sirve para cualquiera. Como niri comparte un solo
-«objetivo» entre fuentes, está pensada para la app o juego activo, no para dos
-ventanas a la vez.
+Por debajo usa la interfaz directa de niri (`org.gnome.Mutter.ScreenCast`,
+`RecordWindow` con el id de la ventana): cada fuente tiene su propia sesión,
+así que varias fuentes con distintas apps no se estorban. El video entra por
+el nodo PipeWire de esa sesión (vía `obs-pwvideo`) y el audio por el plugin de
+captura de audio por aplicación. El campo de audio se deduce del nombre de la
+app; para Proton/Wine prueba «wine64-preloader» y para Minecraft «java» si no
+acierta. Es la forma estándar de capturar apps completas en `nixos-pc`.
 
 ### Voz GLaDOS para Twitch (TTS en OBS)
 

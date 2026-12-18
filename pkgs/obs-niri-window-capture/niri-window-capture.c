@@ -1,16 +1,28 @@
 /*
- * Persistent application capture for OBS Studio on niri.
+ * Application capture for OBS Studio on niri, Windows-style.
  *
- * Video is acquired by OBS' xdg-desktop-portal PipeWire source. The user
- * authorizes niri's stable "Dynamic Cast Target" once; this plugin switches
- * that target to the selected application through niri IPC.
+ * One source, one selection: the properties list picks a window (app_id +
+ * title). Video comes from niri's direct ScreenCast D-Bus interface
+ * (org.gnome.Mutter.ScreenCast.RecordWindow), which takes a window-id and
+ * needs no portal dialog. Audio comes from obs-pipewire-audio-capture's
+ * per-application source, selected by process name.
+ *
+ * If the app is not open, nothing is asked: the source stays empty and
+ * connects by itself when the app appears (and reconnects when it returns).
  *
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
 #include <gio/gio.h>
 #include <obs/obs-module.h>
+#include <obs/util/platform.h>
+#include <pipewire/core.h>
+#include <pipewire/keys.h>
+#include <pipewire/pipewire.h>
+#include <spa/utils/dict.h>
+#include <inttypes.h>
 #include <string.h>
+#include <stdlib.h>
 
 OBS_DECLARE_MODULE()
 OBS_MODULE_AUTHOR("loonbac")
@@ -18,7 +30,11 @@ OBS_MODULE_AUTHOR("loonbac")
 #define MAX_WINDOWS 256
 #define TARGET_SEPARATOR "\x1f"
 #define DBUS_TIMEOUT_MS 5000
-#define NIRI_BIN "@niriBin@"
+#define SCREENCAST_DEST "org.gnome.Mutter.ScreenCast"
+#define SCREENCAST_ROOT "/org/gnome/Mutter/ScreenCast"
+#define SCREENCAST_IFACE "org.gnome.Mutter.ScreenCast"
+#define SCREENCAST_SESSION_IFACE "org.gnome.Mutter.ScreenCast.Session"
+#define SCREENCAST_STREAM_IFACE "org.gnome.Mutter.ScreenCast.Stream"
 
 typedef struct {
   guint64 id;
@@ -28,13 +44,28 @@ typedef struct {
 
 typedef struct {
   obs_source_t *source;
-  obs_source_t *portal_source;
+  obs_source_t *video_source; /* pipewire-video-source child, may be NULL */
+  obs_source_t *audio_source; /* pipewire_audio_application_capture, may be NULL */
   obs_data_t *settings;
   GThread *thread;
   GMutex mutex;
   GCond cond;
   gboolean stop_requested;
-  gboolean child_showing;
+  gboolean showing;
+  gboolean video_showing;
+  gboolean audio_showing;
+  gboolean capture_audio;
+  /* Tracker-thread only (serial the video child currently targets). */
+  guint64 applied_serial;
+  GDBusConnection *thread_db;
+  GMainContext *thread_ctx;
+  gchar *session_path;
+  gchar *stream_path;
+  gulong signal_sub;
+  guint64 active_window_id;
+  gint64 next_attempt;
+  guint32 pw_node_id;
+  guint64 pw_serial;
 } capture_data_t;
 
 static gboolean should_stop(capture_data_t *data) {
@@ -123,6 +154,42 @@ static void split_target(const gchar *target, gchar **app_id, gchar **title) {
   *title = g_strdup(separator + 1);
 }
 
+/* Best-effort process name for the per-application audio capture. The
+ * setting stays editable because some apps do not expose their window's
+ * app_id as their audio process name (Proton games run under the Wine
+ * preloader, Minecraft under java). */
+static gchar *derive_audio_target(const gchar *app_id) {
+  if (app_id == NULL || app_id[0] == '\0')
+    return g_strdup("");
+  if (g_str_has_prefix(app_id, "steam_app_"))
+    return g_strdup("wine64-preloader");
+  if (strstr(app_id, "minecraft") != NULL)
+    return g_strdup("java");
+
+  gchar *s = g_strdup(app_id);
+  if (g_str_has_suffix(s, ".desktop"))
+    s[strlen(s) - strlen(".desktop")] = '\0';
+  const gchar *last = strrchr(s, '.');
+  const gchar *bin = last != NULL ? last + 1 : s;
+  gchar *result = g_strdup(bin);
+  g_free(s);
+  return result;
+}
+
+static gchar *effective_audio_target(obs_data_t *settings) {
+  const char *explicit = obs_data_get_string(settings, "audio_target");
+  if (explicit != NULL && explicit[0] != '\0')
+    return g_strdup(explicit);
+
+  gchar *app_id = NULL;
+  gchar *title = NULL;
+  split_target(obs_data_get_string(settings, "target"), &app_id, &title);
+  g_free(title);
+  gchar *result = derive_audio_target(app_id);
+  g_free(app_id);
+  return result;
+}
+
 static guint64 resolve_window_id(capture_data_t *data) {
   const gchar *target = obs_data_get_string(data->settings, "target");
   gchar *wanted_app_id = NULL;
@@ -153,41 +220,259 @@ cleanup:
   return fallback;
 }
 
-static gboolean set_dynamic_target(guint64 window_id) {
-  GError *error = NULL;
-  GSubprocess *process;
-  if (window_id == 0) {
-    process = g_subprocess_new(
-        G_SUBPROCESS_FLAGS_STDOUT_SILENCE | G_SUBPROCESS_FLAGS_STDERR_SILENCE,
-        &error, NIRI_BIN, "msg", "action", "clear-dynamic-cast-target", NULL);
-  } else {
-    gchar id[32];
-    g_snprintf(id, sizeof(id), "%" G_GUINT64_FORMAT, window_id);
-    process = g_subprocess_new(
-        G_SUBPROCESS_FLAGS_STDOUT_SILENCE | G_SUBPROCESS_FLAGS_STDERR_SILENCE,
-        &error, NIRI_BIN, "msg", "action", "set-dynamic-cast-window", "--id",
-        id, NULL);
+/* ------------------------------------------------------------------ */
+/* PipeWire serial lookup                                             */
+
+typedef struct {
+  guint32 want;
+  guint64 serial;
+  volatile gint found;
+} serial_lookup_t;
+
+static void serial_global(void *user_data, guint32 id, guint32 permissions,
+                          const char *type, guint32 version,
+                          const struct spa_dict *props) {
+  UNUSED_PARAMETER(permissions);
+  UNUSED_PARAMETER(version);
+  serial_lookup_t *lookup = user_data;
+  if (id != lookup->want)
+    return;
+  if (strcmp(type, PW_TYPE_INTERFACE_Node) != 0)
+    return;
+  const char *serial = spa_dict_lookup(props, PW_KEY_OBJECT_SERIAL);
+  if (serial != NULL && serial[0] != '\0') {
+    lookup->serial = strtoull(serial, NULL, 10);
+    lookup->found = 1;
   }
-  if (process == NULL) {
-    blog(LOG_WARNING, "[niri-application-capture] Cannot run niri: %s",
+}
+
+static const struct pw_registry_events serial_events = {
+    .global = serial_global,
+};
+
+static guint64 lookup_node_serial(guint32 node_id) {
+  serial_lookup_t lookup = {0};
+  lookup.want = node_id;
+
+  struct pw_thread_loop *loop = pw_thread_loop_new(NULL, NULL);
+  if (loop == NULL)
+    return 0;
+  struct pw_context *ctx =
+      pw_context_new(pw_thread_loop_get_loop(loop), NULL, 0);
+  if (ctx == NULL) {
+    pw_thread_loop_destroy(loop);
+    return 0;
+  }
+  if (pw_thread_loop_start(loop) < 0) {
+    pw_context_destroy(ctx);
+    pw_thread_loop_destroy(loop);
+    return 0;
+  }
+
+  pw_thread_loop_lock(loop);
+  struct pw_core *core = pw_context_connect(ctx, NULL, 0);
+  struct pw_registry *registry = NULL;
+  struct spa_hook hook = {0};
+  if (core != NULL) {
+    registry = pw_core_get_registry(core, PW_VERSION_REGISTRY, 0);
+    pw_registry_add_listener(registry, &hook, &serial_events, &lookup);
+    pw_core_sync(core, PW_ID_CORE, 0);
+    pw_thread_loop_wait(loop);
+  }
+  pw_thread_loop_unlock(loop);
+
+  for (gint i = 0; i < 40 && !lookup.found; i++)
+    os_sleep_ms(50);
+
+  pw_thread_loop_lock(loop);
+  if (registry != NULL)
+    spa_hook_remove(&hook);
+  pw_context_destroy(ctx);
+  pw_thread_loop_unlock(loop);
+  pw_thread_loop_stop(loop);
+  pw_thread_loop_destroy(loop);
+  return lookup.serial;
+}
+
+/* ------------------------------------------------------------------ */
+/* Video child (obs-pwvideo)                                          */
+
+static void destroy_video_child(capture_data_t *data) {
+  g_mutex_lock(&data->mutex);
+  obs_source_t *old = data->video_source;
+  gboolean was_showing = data->video_showing;
+  data->video_source = NULL;
+  data->video_showing = FALSE;
+  data->applied_serial = 0;
+  g_mutex_unlock(&data->mutex);
+
+  if (old != NULL) {
+    obs_source_remove_active_child(data->source, old);
+    if (was_showing)
+      obs_source_dec_showing(old);
+    obs_source_release(old);
+  }
+}
+
+/* obs-pwvideo reads its target only at create time (its update callback
+ * ignores it), so a new cast node means a new child keyed by serial. */
+static void apply_video_serial(capture_data_t *data, guint64 serial) {
+  obs_data_t *settings = obs_data_create();
+  gchar buf[32];
+  g_snprintf(buf, sizeof(buf), "%" G_GUINT64_FORMAT, serial);
+  obs_data_set_string(settings, "target", buf);
+  obs_source_t *child =
+      obs_source_create_private("pipewire-video-source", NULL, settings);
+  obs_data_release(settings);
+
+  if (child == NULL) {
+    blog(LOG_WARNING,
+         "[niri-application-capture] pipewire-video-source unavailable "
+         "(obs-pwvideo plugin missing?)");
+    return;
+  }
+
+  g_mutex_lock(&data->mutex);
+  obs_source_t *old = data->video_source;
+  gboolean was_showing = data->video_showing;
+  data->video_source = child;
+  data->applied_serial = serial;
+  if (data->showing && !data->video_showing) {
+    obs_source_inc_showing(child);
+    data->video_showing = TRUE;
+  }
+  if (data->showing)
+    obs_source_add_active_child(data->source, child);
+  g_mutex_unlock(&data->mutex);
+
+  if (old != NULL) {
+    obs_source_remove_active_child(data->source, old);
+    if (was_showing)
+      obs_source_dec_showing(old);
+    obs_source_release(old);
+  }
+  blog(LOG_INFO, "[niri-application-capture] Video node serial %" G_GUINT64_FORMAT, serial);
+}
+
+/* ------------------------------------------------------------------ */
+/* Direct niri ScreenCast session                                     */
+
+static GVariant *cast_call(capture_data_t *data, const gchar *path,
+                           const gchar *iface, const gchar *method,
+                           GVariant *params, const GVariantType *reply_type) {
+  GError *error = NULL;
+  GVariant *result = g_dbus_connection_call_sync(
+      data->thread_db, SCREENCAST_DEST, path, iface, method, params,
+      reply_type, G_DBUS_CALL_FLAGS_NONE, DBUS_TIMEOUT_MS, NULL, &error);
+  if (error != NULL) {
+    blog(LOG_WARNING, "[niri-application-capture] %s: %s", method,
          error->message);
     g_clear_error(&error);
+    return NULL;
+  }
+  return result;
+}
+
+static void on_pw_stream_added(GDBusConnection *connection,
+                               const gchar *sender_name,
+                               const gchar *object_path,
+                               const gchar *interface_name,
+                               const gchar *signal_name, GVariant *parameters,
+                               gpointer user_data) {
+  UNUSED_PARAMETER(connection);
+  UNUSED_PARAMETER(sender_name);
+  UNUSED_PARAMETER(object_path);
+  UNUSED_PARAMETER(interface_name);
+  UNUSED_PARAMETER(signal_name);
+  capture_data_t *data = user_data;
+  guint32 node_id = 0;
+  g_variant_get(parameters, "(u)", &node_id);
+  data->pw_node_id = node_id;
+  blog(LOG_INFO, "[niri-application-capture] PipeWire node %" PRIu32,
+       node_id);
+  g_mutex_lock(&data->mutex);
+  g_cond_broadcast(&data->cond);
+  g_mutex_unlock(&data->mutex);
+}
+
+static void stop_cast_session(capture_data_t *data) {
+  if (data->signal_sub != 0) {
+    g_dbus_connection_signal_unsubscribe(data->thread_db, data->signal_sub);
+    data->signal_sub = 0;
+  }
+  if (data->session_path != NULL) {
+    GVariant *result = cast_call(data, data->session_path,
+                                 SCREENCAST_SESSION_IFACE, "Stop", NULL, NULL);
+    if (result != NULL)
+      g_variant_unref(result);
+  }
+  g_free(data->session_path);
+  data->session_path = NULL;
+  g_free(data->stream_path);
+  data->stream_path = NULL;
+  data->pw_node_id = 0;
+  data->pw_serial = 0;
+  destroy_video_child(data);
+}
+
+static gboolean start_cast_session(capture_data_t *data, guint64 window_id) {
+  GVariantBuilder builder;
+  g_variant_builder_init(&builder, G_VARIANT_TYPE_VARDICT);
+  GVariant *empty = g_variant_ref_sink(g_variant_builder_end(&builder));
+  GVariant *params = g_variant_new("(@a{sv})", empty);
+  GVariant *result = cast_call(data, SCREENCAST_ROOT, SCREENCAST_IFACE,
+                               "CreateSession", params, G_VARIANT_TYPE("(o)"));
+  g_variant_unref(params);
+  if (result == NULL)
+    return FALSE;
+  const gchar *session = NULL;
+  g_variant_get(result, "(&o)", &session);
+  data->session_path = g_strdup(session);
+  g_variant_unref(result);
+
+  g_variant_builder_init(&builder, G_VARIANT_TYPE_VARDICT);
+  g_variant_builder_add(&builder, "{sv}", "window-id",
+                        g_variant_new_uint64(window_id));
+  GVariant *dict = g_variant_ref_sink(g_variant_builder_end(&builder));
+  params = g_variant_new("(@a{sv})", dict);
+  result = cast_call(data, data->session_path, SCREENCAST_SESSION_IFACE,
+                     "RecordWindow", params, G_VARIANT_TYPE("(o)"));
+  g_variant_unref(params);
+  if (result == NULL) {
+    stop_cast_session(data);
     return FALSE;
   }
-  gboolean success = g_subprocess_wait_check(process, NULL, &error);
-  if (!success) {
-    blog(LOG_WARNING, "[niri-application-capture] Cannot change target: %s",
-         error->message);
-    g_clear_error(&error);
+  const gchar *stream = NULL;
+  g_variant_get(result, "(&o)", &stream);
+  data->stream_path = g_strdup(stream);
+  g_variant_unref(result);
+
+  data->signal_sub = g_dbus_connection_signal_subscribe(
+      data->thread_db, NULL, SCREENCAST_STREAM_IFACE, "PipeWireStreamAdded",
+      data->stream_path, NULL, G_DBUS_SIGNAL_FLAGS_NONE, on_pw_stream_added,
+      data, NULL);
+  data->active_window_id = window_id;
+  data->pw_node_id = 0;
+  data->pw_serial = 0;
+
+  result = cast_call(data, data->session_path, SCREENCAST_SESSION_IFACE,
+                     "Start", NULL, NULL);
+  if (result == NULL) {
+    stop_cast_session(data);
+    return FALSE;
   }
-  g_object_unref(process);
-  return success;
+  g_variant_unref(result);
+  blog(LOG_INFO,
+       "[niri-application-capture] Cast started for window %" G_GUINT64_FORMAT,
+       window_id);
+  return TRUE;
 }
 
 static void wait_for_change(capture_data_t *data) {
   g_mutex_lock(&data->mutex);
   if (!data->stop_requested) {
-    gint64 deadline = g_get_monotonic_time() + G_TIME_SPAN_SECOND;
+    gint64 deadline =
+        g_get_monotonic_time() + 250 * G_TIME_SPAN_MILLISECOND;
     g_cond_wait_until(&data->cond, &data->mutex, deadline);
   }
   g_mutex_unlock(&data->mutex);
@@ -195,16 +480,62 @@ static void wait_for_change(capture_data_t *data) {
 
 static gpointer capture_thread(gpointer pointer) {
   capture_data_t *data = pointer;
-  guint64 current_id = G_MAXUINT64;
-  while (!should_stop(data)) {
+  data->thread_ctx = g_main_context_new();
+  g_main_context_push_thread_default(data->thread_ctx);
+
+  GError *error = NULL;
+  data->thread_db = g_bus_get_sync(G_BUS_TYPE_SESSION, NULL, &error);
+  if (error != NULL) {
+    blog(LOG_WARNING, "[niri-application-capture] D-Bus: %s", error->message);
+    g_clear_error(&error);
+  }
+
+  while (!should_stop(data) && data->thread_db != NULL) {
+    while (g_main_context_pending(data->thread_ctx))
+      g_main_context_iteration(data->thread_ctx, FALSE);
+
     guint64 window_id = resolve_window_id(data);
-    if (window_id != current_id && set_dynamic_target(window_id)) {
-      current_id = window_id;
-      blog(LOG_INFO, "[niri-application-capture] Dynamic target: %" G_GUINT64_FORMAT,
-           window_id);
+    gint64 now = g_get_monotonic_time();
+
+    if (window_id == 0) {
+      if (data->session_path != NULL)
+        stop_cast_session(data);
+      data->active_window_id = 0;
+    } else if (data->session_path == NULL) {
+      if (window_id != data->active_window_id || now >= data->next_attempt) {
+        data->active_window_id = window_id;
+        if (!start_cast_session(data, window_id))
+          data->next_attempt =
+              g_get_monotonic_time() + 5 * G_TIME_SPAN_SECOND;
+      }
+    } else if (window_id != data->active_window_id) {
+      stop_cast_session(data);
+      data->active_window_id = window_id;
+      if (!start_cast_session(data, window_id))
+        data->next_attempt = g_get_monotonic_time() + 5 * G_TIME_SPAN_SECOND;
     }
+
+    if (data->session_path != NULL && data->pw_node_id != 0 &&
+        data->pw_serial == 0) {
+      guint64 serial = lookup_node_serial(data->pw_node_id);
+      if (serial != 0)
+        data->pw_serial = serial;
+    }
+    if (data->pw_serial != 0 && data->pw_serial != data->applied_serial)
+      apply_video_serial(data, data->pw_serial);
+
     wait_for_change(data);
   }
+
+  if (data->session_path != NULL)
+    stop_cast_session(data);
+  if (data->thread_db != NULL) {
+    g_object_unref(data->thread_db);
+    data->thread_db = NULL;
+  }
+  g_main_context_pop_thread_default(data->thread_ctx);
+  g_main_context_unref(data->thread_ctx);
+  data->thread_ctx = NULL;
   return NULL;
 }
 
@@ -234,6 +565,9 @@ static void stop_tracker(capture_data_t *data) {
   g_mutex_unlock(&data->mutex);
 }
 
+/* ------------------------------------------------------------------ */
+/* OBS source                                                        */
+
 static const char *source_name(void *unused) {
   UNUSED_PARAMETER(unused);
   return "Captura de aplicación (Niri)";
@@ -246,33 +580,44 @@ static void *source_create(obs_data_t *settings, obs_source_t *source) {
   obs_data_addref(settings);
   g_mutex_init(&data->mutex);
   g_cond_init(&data->cond);
+  data->capture_audio = obs_data_get_bool(settings, "capture_audio");
 
-  obs_data_t *portal_settings = obs_data_create();
-  const char *token = obs_data_get_string(settings, "RestoreToken");
-  if (token != NULL && token[0] != '\0')
-    obs_data_set_string(portal_settings, "RestoreToken", token);
-  data->portal_source = obs_source_create_private(
-      "pipewire-screen-capture-source", NULL, portal_settings);
-  obs_data_release(portal_settings);
-
-  if (data->portal_source == NULL) {
-    blog(LOG_ERROR,
-         "[niri-application-capture] PipeWire portal source unavailable");
-    obs_data_release(data->settings);
-    g_mutex_clear(&data->mutex);
-    g_cond_clear(&data->cond);
-    g_free(data);
-    return NULL;
+  obs_data_t *audio_settings = obs_data_create();
+  gchar *audio_target = effective_audio_target(settings);
+  obs_data_set_string(audio_settings, "TargetName", audio_target);
+  g_free(audio_target);
+  data->audio_source = obs_source_create_private(
+      "pipewire_audio_application_capture", NULL, audio_settings);
+  obs_data_release(audio_settings);
+  if (data->audio_source == NULL) {
+    blog(LOG_WARNING,
+         "[niri-application-capture] Application audio capture unavailable "
+         "(obs-pipewire-audio-capture plugin missing?); video still works");
   }
   return data;
+}
+
+static void detach_child(capture_data_t *data, obs_source_t **child,
+                         gboolean *showing) {
+  g_mutex_lock(&data->mutex);
+  obs_source_t *source = *child;
+  gboolean was_showing = *showing;
+  *child = NULL;
+  *showing = FALSE;
+  g_mutex_unlock(&data->mutex);
+  if (source != NULL) {
+    obs_source_remove_active_child(data->source, source);
+    if (was_showing)
+      obs_source_dec_showing(source);
+    obs_source_release(source);
+  }
 }
 
 static void source_destroy(void *pointer) {
   capture_data_t *data = pointer;
   stop_tracker(data);
-  if (data->child_showing)
-    obs_source_dec_showing(data->portal_source);
-  obs_source_release(data->portal_source);
+  detach_child(data, &data->video_source, &data->video_showing);
+  detach_child(data, &data->audio_source, &data->audio_showing);
   obs_data_release(data->settings);
   g_mutex_clear(&data->mutex);
   g_cond_clear(&data->cond);
@@ -281,7 +626,10 @@ static void source_destroy(void *pointer) {
 
 static void source_defaults(obs_data_t *settings) {
   obs_data_set_default_string(settings, "target", "");
+  /* Kept so older scene collections load unchanged; no longer used. */
   obs_data_set_default_string(settings, "RestoreToken", "");
+  obs_data_set_default_bool(settings, "capture_audio", true);
+  obs_data_set_default_string(settings, "audio_target", "");
 }
 
 static obs_properties_t *source_properties(void *pointer) {
@@ -318,72 +666,154 @@ static obs_properties_t *source_properties(void *pointer) {
     g_free(app_id);
     g_free(title);
   }
+
+  obs_properties_add_bool(properties, "capture_audio",
+                          "Capturar también el audio de la aplicación");
   obs_properties_add_text(
-      properties, "portal_note",
-      "Primera vez: en el diálogo del sistema elige “niri Dynamic Cast "
-      "Target”. Después no volverá a preguntarlo.",
+      properties, "audio_target",
+      "Audio: proceso/nombre (vacío = se deduce de la ventana)", OBS_TEXT_DEFAULT);
+  obs_properties_add_text(
+      properties, "note",
+      "Captura directa de niri, sin diálogo del sistema. Si la app está "
+      "cerrada, la fuente queda vacía y se conecta sola cuando la abras. "
+      "Para Proton/Wine prueba «wine64-preloader» y para Minecraft «java» "
+      "en el campo de audio si no se deduce bien.",
       OBS_TEXT_INFO);
   return properties;
 }
 
+static void sync_audio_showing(capture_data_t *data, gboolean want) {
+  g_mutex_lock(&data->mutex);
+  data->capture_audio = want;
+  if (data->showing && data->audio_source != NULL) {
+    if (want && !data->audio_showing) {
+      obs_source_inc_showing(data->audio_source);
+      data->audio_showing = TRUE;
+      obs_source_add_active_child(data->source, data->audio_source);
+    } else if (!want && data->audio_showing) {
+      obs_source_remove_active_child(data->source, data->audio_source);
+      obs_source_dec_showing(data->audio_source);
+      data->audio_showing = FALSE;
+    }
+  }
+  g_mutex_unlock(&data->mutex);
+}
+
 static void source_update(void *pointer, obs_data_t *settings) {
-  UNUSED_PARAMETER(settings);
   capture_data_t *data = pointer;
+
+  if (data->audio_source != NULL) {
+    obs_data_t *audio_settings = obs_data_create();
+    gchar *audio_target = effective_audio_target(settings);
+    obs_data_set_string(audio_settings, "TargetName", audio_target);
+    g_free(audio_target);
+    obs_source_update(data->audio_source, audio_settings);
+    obs_data_release(audio_settings);
+  }
+  sync_audio_showing(data, obs_data_get_bool(settings, "capture_audio"));
+
   g_mutex_lock(&data->mutex);
   g_cond_broadcast(&data->cond);
   g_mutex_unlock(&data->mutex);
 }
 
-static void source_save(void *pointer, obs_data_t *settings) {
-  capture_data_t *data = pointer;
-  obs_data_t *portal_settings = obs_source_get_settings(data->portal_source);
-  const char *token = obs_data_get_string(portal_settings, "RestoreToken");
-  if (token != NULL && token[0] != '\0')
-    obs_data_set_string(settings, "RestoreToken", token);
-  obs_data_release(portal_settings);
-}
-
 static void source_show(void *pointer) {
   capture_data_t *data = pointer;
-  if (!data->child_showing) {
-    obs_source_inc_showing(data->portal_source);
-    data->child_showing = TRUE;
+  g_mutex_lock(&data->mutex);
+  data->showing = TRUE;
+  if (data->audio_source != NULL && data->capture_audio &&
+      !data->audio_showing) {
+    obs_source_inc_showing(data->audio_source);
+    data->audio_showing = TRUE;
+    obs_source_add_active_child(data->source, data->audio_source);
   }
-  obs_source_add_active_child(data->source, data->portal_source);
+  if (data->video_source != NULL && !data->video_showing) {
+    obs_source_inc_showing(data->video_source);
+    data->video_showing = TRUE;
+    obs_source_add_active_child(data->source, data->video_source);
+  }
+  g_mutex_unlock(&data->mutex);
   start_tracker(data);
 }
 
 static void source_hide(void *pointer) {
   capture_data_t *data = pointer;
   stop_tracker(data);
-  obs_source_remove_active_child(data->source, data->portal_source);
-  if (data->child_showing) {
-    obs_source_dec_showing(data->portal_source);
-    data->child_showing = FALSE;
+  g_mutex_lock(&data->mutex);
+  data->showing = FALSE;
+  if (data->audio_source != NULL && data->audio_showing) {
+    obs_source_remove_active_child(data->source, data->audio_source);
+    obs_source_dec_showing(data->audio_source);
+    data->audio_showing = FALSE;
   }
+  if (data->video_source != NULL && data->video_showing) {
+    obs_source_remove_active_child(data->source, data->video_source);
+    obs_source_dec_showing(data->video_source);
+    data->video_showing = FALSE;
+  }
+  g_mutex_unlock(&data->mutex);
 }
 
 static uint32_t source_width(void *pointer) {
   capture_data_t *data = pointer;
-  return obs_source_get_width(data->portal_source);
+  g_mutex_lock(&data->mutex);
+  obs_source_t *child = data->video_source;
+  uint32_t width = child != NULL ? obs_source_get_width(child) : 0;
+  g_mutex_unlock(&data->mutex);
+  return width;
 }
 
 static uint32_t source_height(void *pointer) {
   capture_data_t *data = pointer;
-  return obs_source_get_height(data->portal_source);
+  g_mutex_lock(&data->mutex);
+  obs_source_t *child = data->video_source;
+  uint32_t height = child != NULL ? obs_source_get_height(child) : 0;
+  g_mutex_unlock(&data->mutex);
+  return height;
 }
 
 static void source_render(void *pointer, gs_effect_t *effect) {
   UNUSED_PARAMETER(effect);
   capture_data_t *data = pointer;
-  obs_source_video_render(data->portal_source);
+  g_mutex_lock(&data->mutex);
+  obs_source_t *child = data->video_source;
+  if (child != NULL)
+    obs_source_video_render(child);
+  g_mutex_unlock(&data->mutex);
+}
+
+static bool source_audio_render(void *data, uint64_t *ts_out,
+                                struct obs_source_audio_mix *audio_output,
+                                uint32_t mixers, size_t channels,
+                                size_t sample_rate) {
+  UNUSED_PARAMETER(mixers);
+  UNUSED_PARAMETER(channels);
+  UNUSED_PARAMETER(sample_rate);
+  capture_data_t *capture = data;
+
+  g_mutex_lock(&capture->mutex);
+  obs_source_t *audio = capture->audio_source;
+  bool success = false;
+  if (capture->capture_audio && audio != NULL &&
+      !obs_source_audio_pending(audio)) {
+    const uint64_t ts = obs_source_get_audio_timestamp(audio);
+    if (ts != 0) {
+      *ts_out = ts;
+      obs_source_get_audio_mix(audio, audio_output);
+      success = true;
+    }
+  }
+  g_mutex_unlock(&capture->mutex);
+  return success;
 }
 
 bool obs_module_load(void) {
+  pw_init(NULL, NULL);
   static struct obs_source_info source_info = {
       .id = "niri-window-capture-source",
       .type = OBS_SOURCE_TYPE_INPUT,
-      .output_flags = OBS_SOURCE_VIDEO | OBS_SOURCE_CUSTOM_DRAW |
+      .output_flags = OBS_SOURCE_VIDEO | OBS_SOURCE_AUDIO |
+                      OBS_SOURCE_COMPOSITE | OBS_SOURCE_CUSTOM_DRAW |
                       OBS_SOURCE_DO_NOT_DUPLICATE,
       .get_name = source_name,
       .create = source_create,
@@ -391,12 +821,12 @@ bool obs_module_load(void) {
       .get_defaults = source_defaults,
       .get_properties = source_properties,
       .update = source_update,
-      .save = source_save,
       .show = source_show,
       .hide = source_hide,
       .get_width = source_width,
       .get_height = source_height,
       .video_render = source_render,
+      .audio_render = source_audio_render,
       .icon_type = OBS_ICON_TYPE_WINDOW_CAPTURE,
   };
   obs_register_source(&source_info);
@@ -405,5 +835,5 @@ bool obs_module_load(void) {
 }
 
 MODULE_EXPORT const char *obs_module_description(void) {
-  return "Persistent application capture through niri Dynamic Cast Target";
+  return "Application capture (video + audio) through niri ScreenCast";
 }
