@@ -570,7 +570,7 @@ static void stop_tracker(capture_data_t *data) {
 
 static const char *source_name(void *unused) {
   UNUSED_PARAMETER(unused);
-  return "Captura de aplicación (Niri)";
+  return "Captura de juego";
 }
 
 static void *source_create(obs_data_t *settings, obs_source_t *source) {
@@ -812,9 +812,10 @@ bool obs_module_load(void) {
   static struct obs_source_info source_info = {
       .id = "niri-window-capture-source",
       .type = OBS_SOURCE_TYPE_INPUT,
-      .output_flags = OBS_SOURCE_VIDEO | OBS_SOURCE_AUDIO |
-                      OBS_SOURCE_COMPOSITE | OBS_SOURCE_CUSTOM_DRAW |
-                      OBS_SOURCE_DO_NOT_DUPLICATE,
+      /* Composite sources must not carry OBS_SOURCE_AUDIO (libobs rejects
+       * the registration); like scenes, audio goes through audio_render. */
+      .output_flags = OBS_SOURCE_VIDEO | OBS_SOURCE_COMPOSITE |
+                      OBS_SOURCE_CUSTOM_DRAW | OBS_SOURCE_DO_NOT_DUPLICATE,
       .get_name = source_name,
       .create = source_create,
       .destroy = source_destroy,
@@ -832,6 +833,32 @@ bool obs_module_load(void) {
   obs_register_source(&source_info);
   blog(LOG_INFO, "[niri-application-capture] Plugin loaded");
   return true;
+}
+
+/* Exported by libobs without a public header declaration; toggles
+ * OBS_SOURCE_CAP_DISABLED on a source type, which removes it from the
+ * Add Source dialog (the type stays registered and creatable privately). */
+extern void obs_enable_source_type(const char *name, bool enable);
+
+void obs_module_post_load(void) {
+  /* Keep the Add Source list simple: only "Captura de juego" is offered
+   * for capture. Existing scene sources of these types keep working;
+   * they just cannot be added again from the dialog. Our own audio and
+   * video children are created privately and are unaffected. */
+  static const char *hidden_types[] = {
+      "pipewire-screen-capture-source",
+      "pipewire-window-capture-source",
+      "pipewire-desktop-capture-source",
+      "pipewire-camera-source",
+      "pipewire-video-source",
+      "pipewire_audio_input_capture",
+      "pipewire_audio_output_capture",
+      "pipewire_audio_application_capture",
+      "pulse_input_capture",
+      "pulse_output_capture",
+  };
+  for (size_t i = 0; i < sizeof(hidden_types) / sizeof(hidden_types[0]); i++)
+    obs_enable_source_type(hidden_types[i], false);
 }
 
 MODULE_EXPORT const char *obs_module_description(void) {
