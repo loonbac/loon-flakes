@@ -97,7 +97,7 @@ ShellRoot {
         visible: servidor.trackedNotifications.count > 0
 
         WlrLayershell.namespace: "loon:notificaciones"
-        WlrLayershell.exclusionMode: WlrLayershell.ExclusionMode.Ignore
+        exclusionMode: ExclusionMode.Ignore
         WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
 
         Column {
