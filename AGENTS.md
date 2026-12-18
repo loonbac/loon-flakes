@@ -56,7 +56,7 @@ exactos y las trampas aprendidas en el camino.
 ├── flake.lock                 # lockfile (versionar, no tocar a mano)
 ├── README.md                  # doc de usuario
 ├── AGENTS.md                  # este archivo
-├── pkgs/                      # 48 piezas propias: una carpeta = un concepto (regla 6)
+├── pkgs/                      # 46 piezas propias: una carpeta = un concepto (regla 6)
 │   ├── rebuild/               # comando custom `rebuild`
 │   ├── cargo-target-cache/    # wrapper de `cargo`: `target/` fuera del repo (desarrollo Rust)
 │   ├── nixos-ssh/ ts-bypass/ laptop-power-profile/ moonlight-power/ ...
@@ -199,7 +199,7 @@ misma razón y separar lo que tiene dueño, dependencias o ciclo de vida propios
     mejoras que no hacen falta para el objetivo se proponen aparte. La política
     de versiones de arriba manda siempre (sin pins manuales).
 
-### Estado de cumplimiento (auditoría 2026-09-22, actualizado tras parity-phase1)
+### Estado de cumplimiento (auditoría 2026-09-22, actualizada dic-2026)
 
 | Regla | Estado | Referencia |
 | :--- | :--- | :--- |
@@ -209,19 +209,18 @@ misma razón y separar lo que tiene dueño, dependencias o ciclo de vida propios
 | Sin branching por hostname | Cumple | `grep -rn "networking.hostName" modules/` sin resultados; sustituido por `hardware.brightness.backend`, `services.ts-bypass.enable`, `services.moonlight-power.enable` |
 | Composición explícita | Cumple | `mkHost` + `hosts/<host>/default.nix` (korosoft, host inexistente con import cruzado, fue eliminado el 2026-09-22) |
 | `pkgs/` sin vertederos | Cumple | 43 paquetes con nombre por concepto; sin `utils/` ni `helpers/` |
-| Sin duplicación | Parcial | `fish` unificado (se instalaba por tres vías: `systemPackages`, `programs.fish` y el shell del usuario). `ghostty`/`yazi`/`notepad-next` **no** estaban duplicados: sus módulos solo escriben configuración y referencian el binario. Sigue pendiente el patrón de tmpfiles repetido |
-| Sin abstracciones muertas | Parcial | `pkgs/vision-cursor/` retirado (huérfano real: sin consumidor en el árbol vivo). Siguen los overlays exportados sin consumidor y wine global |
+| Sin duplicación | Cumple | `fish` unificado (se instalaba por tres vías: `systemPackages`, `programs.fish` y el shell del usuario). `ghostty`/`yazi`/`notepad-next` **no** estaban duplicados: sus módulos solo escriben configuración y referencian el binario. El patrón tmpfiles quedó unificado en `modules/lib/tmpfiles.nix` (diciembre de 2026) |
+| Sin abstracciones muertas | Cumple | `pkgs/vision-cursor/`, `pkgs/quickshell-guard/` y `pkgs/pi-ghost-tools/` retirados (huérfanos reales, sin consumidor en el árbol vivo); el flake ya no exporta overlays/`nixosModules` sin consumidor y wine es opt-in |
 | Verificación proporcionada | Cumple | checks de niri/tmpfiles/tests, y `checks.${system}` del flake evalúa ambos hosts sin construirlos (`nix flake check --no-build`) |
 | Cambios acotados | Práctica | se exige en cada tarea (sección 3 del manifiesto, «Durante la edición: contención») |
 
 ### Deudas conocidas (orden de abordaje sugerido)
 
-1. Activar wine solo donde se usa (opción
-   `enable`).
-2. Decidir si los overlays/`nixosModules` exportados tienen consumidor externo
-   real (hoy son aliases de compatibilidad; si no lo tiene, retirarlos).
-3. Unificar el patrón de tmpfiles que enlaza `/etc/<app>` → `~/.config/<app>`:
-   hoy se repite en cada módulo de `modules/programs/`.
+> Resueltas en la auditoría de diciembre de 2026: wine es opt-in
+> (`loon.programs.wine.enable`, solo donde se usa); el flake ya no exporta
+> overlays/`nixosModules` sin consumidor; el patrón tmpfiles
+> `/etc/<rel>` → `~/.config/<rel>` vive en un único lugar
+> (`modules/lib/tmpfiles.nix`).
 
 > Resueltos el 2026-10-07: dividir `modules/system/default.nix` (configuración,
 > paquetes y temas), unificar `fish`, retirar `pkgs/vision-cursor/`, mover los
