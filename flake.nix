@@ -98,9 +98,9 @@
       # (via specialArgs), igual que `port`.
       loonLaunch = loon-launch.packages.${system}.default;
 
-      veadotubeMiniPackage = pkgsUnfree.callPackage ./pkgs/veadotube-mini { };
-
       obsPwvideoPackage = pkgs.callPackage ./pkgs/obs-pwvideo { };
+
+      pngtuberRemix = pkgsUnfree.callPackage ./pkgs/pngtuber-remix { };
 
       # "compilación final": como `cargo build` junta todos los crates,
       # aquí juntamos hosts + módulos en una configuración completa.
@@ -167,6 +167,7 @@
         win11osx-cursor = pkgs.callPackage ./pkgs/win11osx-cursor { };
         helium-browser = helium-browser.packages.${system}.default;
         nixos-updates = pkgs.callPackage ./pkgs/nixos-updates { };
+        pngtuber-remix = pngtuberRemix;
         nixos-ssh = pkgs.callPackage ./pkgs/nixos-ssh { };
         # La TUI de port tal como la usa el sistema. Se declara aquí para que la
         # caché binaria (Cachix) publique exactamente esta derivación: el flake
@@ -190,7 +191,6 @@
         cargo-target-cache = cargoTargetCache;
         gentle-ai-bootstrap = gentleAiBootstrap;
         gentle-stack-update = gentleStackUpdate;
-        veadotube-mini = veadotubeMiniPackage;
         obs-pwvideo = obsPwvideoPackage;
         cline = pkgs.callPackage ./pkgs/cline-launcher { };
         # Explorador de archivos nativo de Wayland, C++23/Meson (no está en nixpkgs).

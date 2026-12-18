@@ -35,15 +35,15 @@ PLUMBING = [
 # publica con retraso).
 THIRD_PARTY = [
     r"antigravity", r"^loon-", r"^loon$",
-    r"veadotube-mini", r"^obs-", r"^wrapped-obs-",
+    r"^obs-", r"^wrapped-obs-",
     r"newtab-dashboard", r"^gentle-", r"^engram", r"^pi-", r"^pi$", r"cline",
     r"^helium",
     r"equibop", r"pear-desktop", r"cargo-target-cache", r"anydesk",
     r"^port-",
     r"win11osx-cursor",
-    # Propios/derivados: kernel CachyOS-EAC y sus modulos, libfunnel propio de
-    # veadotube-mini, y nwg-displays (lo sobreescribimos en niri/default.nix).
-    r"^linux-cachyos-eac", r"^libfunnel", r"^nwg-displays",
+    # Propios/derivados: kernel CachyOS-EAC y sus modulos, pngtuber-remix y
+    # nwg-displays (lo sobreescribimos en niri/default.nix).
+    r"^linux-cachyos-eac", r"^pngtuber-remix", r"^nwg-displays",
 ]
 
 TRANSIENT = re.compile(
