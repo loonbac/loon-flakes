@@ -63,16 +63,6 @@ in
     };
   };
 
-  systemd.user.services.swaync = sessionUnit // {
-    description = "Centro de notificaciones de la sesión Niri";
-    serviceConfig = resilientService // {
-      Type = "dbus";
-      BusName = "org.freedesktop.Notifications";
-      ExecStart = "${pkgs.swaynotificationcenter}/bin/swaync -c /etc/swaync/config.json -s /etc/swaync/style.css";
-      ExecReload = "${pkgs.swaynotificationcenter}/bin/swaync-client --reload-config ; ${pkgs.swaynotificationcenter}/bin/swaync-client --reload-css";
-    };
-  };
-
   # programs.hyprlock ya declara esta unidad y su ExecStart; aquí cambiamos
   # únicamente su pertenencia al target. El symlink de configuración se crea
   # declarativamente antes de que pueda comenzar la sesión.

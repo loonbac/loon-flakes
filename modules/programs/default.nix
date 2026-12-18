@@ -9,7 +9,6 @@
     ./rust
     ./golang
     ./quickshell
-    ./swaync
     ./equibop
     ./luciole
     ./aurora

@@ -120,7 +120,6 @@ binds {
 
     // Centro de notificaciones (SwayNC): abre/cierra el panel con las
     // notificaciones acumuladas (el icono del tray en la barra también).
-    Super+N { spawn "swaync-client" "-t" "-sw"; }
 
     // Nix inserta aquí los binds y el backend de brillo específicos del host.
     // HOST_BACKLIGHT_BINDS

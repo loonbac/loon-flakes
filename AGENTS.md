@@ -82,7 +82,7 @@ exactos y las trampas aprendidas en el camino.
     ├── networking/            # networkmanager, firewall
     ├── services/              # openssh, tailscale (+ts-bypass), udisks2, nixos-updates,
     │                          #   moonlight-power
-    ├── programs/              # 19 módulos: fish, ghostty, rust, gtk, hyprlock, nautilus, swaync,
+    ├── programs/              # 19 módulos: fish, ghostty, rust, gtk, hyprlock, nautilus,
     │                          #   quickshell, yazi, wine, virtualbox, waydroid,
     │                          #   equibop, gentle-ai, obs-studio, obs-pwvideo,
     │                          #   pi-ssh-clipboard, pear-desktop (Pear + sink virtual pear_twitch)
