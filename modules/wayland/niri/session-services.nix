@@ -6,6 +6,7 @@
 
 let
   accentWallpaper = pkgs.callPackage ../../../pkgs/accent-wallpaper { };
+  wallpaper1080p = pkgs.callPackage ../../../pkgs/wallpaper-1080p { };
   mpvpaperWallpaper = pkgs.callPackage ../../../pkgs/mpvpaper-wallpaper {
     accent-wallpaper = accentWallpaper;
   };
@@ -86,6 +87,23 @@ in
       ExecStopPost = "${mpvpaperWallpaper}/bin/mpvpaper-wallpaper resume opaque-window";
       Restart = "always";
     };
+  };
+
+  # Videos nuevos en la carpeta de wallpapers: si superan 1080p se bajan a
+  # 1080 en el lugar (mismo nombre); lo que ya cabe en el tope no se toca.
+  # La pasada inicial cubre lo subido con la sesión apagada; la unidad path
+  # dispara ante cada cambio de la carpeta.
+  systemd.user.services.wallpaper-1080p = sessionUnit // {
+    description = "Baja a 1080p los wallpapers animados nuevos";
+    serviceConfig = resilientService // {
+      ExecStart = "${wallpaper1080p}/bin/wallpaper-1080p";
+    };
+  };
+
+  systemd.user.paths.wallpaper-1080p = {
+    description = "Vigila Videos/Wallpapers para bajar videos nuevos a 1080p";
+    wantedBy = [ "loon-niri-session.target" ];
+    pathConfig.PathModified = [ "${config.loon.home}/Videos/Wallpapers" ];
   };
 
   systemd.user.services.udiskie = sessionUnit // {
