@@ -14,6 +14,12 @@ Rectangle {
     required property var notificacion
     property var paleta: null
 
+    // Avatar si la app lo manda (Discord: foto del usuario), si no el
+    // icono temático de la app.
+    readonly property string fuenteImagen: notificacion.image !== ""
+        ? notificacion.image
+        : (notificacion.appIcon !== "" ? Quickshell.iconPath(notificacion.appIcon) : "")
+
     // Entrada/salida animadas: fundido + desplazamiento desde la derecha.
     // La salida espera al fundido antes de expirar para no cortar en seco.
     property bool entrando: false
@@ -42,7 +48,7 @@ Rectangle {
     Component.onCompleted: entrando = true
 
     implicitWidth: 400
-    implicitHeight: columna.implicitHeight + 24
+    implicitHeight: fila.implicitHeight + 24
     // Mismo lenguaje visual que las píldoras de la barra (Barra.qml):
     // fondo translúcido, borde claro sutil y radio de píldora lateral.
     radius: 10
@@ -52,50 +58,79 @@ Rectangle {
         ? paleta.critical
         : paleta.alfa(paleta.foreground, 0.25)
 
-    Column {
-        id: columna
+    Row {
+        id: fila
 
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: parent.top
         anchors.margins: 12
-        spacing: 4
+        spacing: 12
 
-        Text {
-            width: parent.width
-            text: raiz.notificacion.summary
-            color: paleta.foreground
-            font.family: paleta.familia
-            font.pixelSize: paleta.tamanoTexto
-            font.weight: Font.DemiBold
-            wrapMode: Text.Wrap
-            maximumLineCount: 2
-            elide: Text.ElideRight
+        Rectangle {
+            id: avatar
+
+            width: 56
+            height: 56
+            radius: 12
+            clip: true
+            color: paleta.alfa(paleta.foreground, 0.08)
+            visible: imagen.status === Image.Ready
+
+            Image {
+                id: imagen
+
+                anchors.fill: parent
+                source: raiz.fuenteImagen
+                fillMode: Image.PreserveAspectCrop
+            }
         }
 
-        Text {
-            width: parent.width
-            text: raiz.notificacion.body
-            // muted sits at ~3.8:1 on surface (unreadable small text);
-            // faded foreground keeps hierarchy with far better contrast.
-            color: Qt.alpha(paleta.foreground, 0.82)
-            font.family: paleta.familia
-            font.pixelSize: paleta.tamanoTexto
-            wrapMode: Text.Wrap
-            maximumLineCount: 5
-            elide: Text.ElideRight
-            visible: text.length > 0
-        }
+        Column {
+            id: columna
 
-        Text {
-            width: parent.width
-            text: raiz.notificacion.appName
-            color: Qt.alpha(paleta.foreground, 0.55)
-            font.family: paleta.familia
-            font.pixelSize: 11
-            font.weight: Font.DemiBold
-            elide: Text.ElideRight
-            visible: text.length > 0
+            width: fila.width - (avatar.visible ? 68 : 0)
+            spacing: 4
+
+            Text {
+                width: parent.width
+                text: raiz.notificacion.summary
+                color: paleta.foreground
+                font.family: paleta.familia
+                font.pixelSize: paleta.tamanoTexto
+                font.weight: Font.DemiBold
+                wrapMode: Text.Wrap
+                maximumLineCount: 2
+                elide: Text.ElideRight
+                textFormat: Text.PlainText
+            }
+
+            Text {
+                width: parent.width
+                text: raiz.notificacion.body
+                // muted sits at ~3.8:1 on surface (unreadable small text);
+                // faded foreground keeps hierarchy with far better contrast.
+                color: Qt.alpha(paleta.foreground, 0.82)
+                font.family: paleta.familia
+                font.pixelSize: paleta.tamanoTexto
+                wrapMode: Text.Wrap
+                maximumLineCount: 5
+                elide: Text.ElideRight
+                textFormat: Text.PlainText
+                visible: text.length > 0
+            }
+
+            Text {
+                width: parent.width
+                text: raiz.notificacion.appName
+                color: Qt.alpha(paleta.foreground, 0.55)
+                font.family: paleta.familia
+                font.pixelSize: 11
+                font.weight: Font.DemiBold
+                elide: Text.ElideRight
+                textFormat: Text.PlainText
+                visible: text.length > 0
+            }
         }
     }
 

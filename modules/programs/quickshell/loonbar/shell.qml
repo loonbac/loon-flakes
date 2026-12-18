@@ -67,6 +67,7 @@ ShellRoot {
         id: servidor
 
         bodySupported: true
+        imageSupported: true
         keepOnReload: true
 
         onNotification: function (notificacion) {
