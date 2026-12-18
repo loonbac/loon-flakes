@@ -427,7 +427,7 @@ así que varias fuentes con distintas apps no se estorban. El video entra por
 el nodo PipeWire de esa sesión (vía `obs-pwvideo`) y el audio por el plugin de
 captura de audio por aplicación. El campo de audio se deduce del nombre de la
 app; para Proton/Wine prueba «wine64-preloader» y para Minecraft «java» si no
-acierta. Es la forma estándar de capturar apps completas en `nixos-pc`: al cargar, el plugin oculta del diálogo de añadir fuente los demás tipos de captura (pantalla/ventana por PipeWire, entradas y salidas PulseAudio y PipeWire, cámara) para que la lista quede solo con «Captura de juego»; las fuentes ya existentes de esos tipos siguen funcionando en las escenas.
+acierta. Junto a ella, **«Captura de audio de aplicación»** captura solo el audio de una app (mismo selector por proceso, sin «(PipeWire)» en el nombre). Es la forma estándar de capturar apps completas en `nixos-pc`: al cargar, el plugin oculta del diálogo de añadir fuente los demás tipos de captura (pantalla/ventana por PipeWire, entradas y salidas PulseAudio y PipeWire, cámara) para que la lista quede solo con «Captura de juego»; las fuentes ya existentes de esos tipos siguen funcionando en las escenas.
 
 ### Voz GLaDOS para Twitch (TTS en OBS)
 
