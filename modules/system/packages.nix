@@ -62,14 +62,17 @@ in
   # ---- Paquetes instalados a nivel de sistema ----
   environment.systemPackages = with pkgs; [
     # Agrega aquí paquetes globales: `nix search nixos <paquete>` para encontrar.
-    # El demo de GTK3 viene dentro de gtk+3 (dependencia de medio sistema) y
-    # ensucia el launcher: se sombrea su .desktop con NoDisplay=true, que
-    # gana por prioridad en el perfil del sistema.
-    (lib.hiPrio (pkgs.runCommand "gtk3-demo-oculto" { } ''
+    # Los demos de GTK3 (demo, widget factory, icon browser) vienen dentro
+    # de gtk+3 (dependencia de medio sistema) y ensucian el launcher: se
+    # sombrean sus .desktop con NoDisplay=true, que gana por prioridad en
+    # el perfil del sistema. Los binarios siguen disponibles para desarrollo.
+    (lib.hiPrio (pkgs.runCommand "gtk3-demos-ocultos" { } ''
       mkdir -p $out/share/applications
-      sed 's/^\[Desktop Entry\]$/[Desktop Entry]\nNoDisplay=true/' \
-        ${pkgs.gtk3}/share/applications/gtk3-demo.desktop \
-        > $out/share/applications/gtk3-demo.desktop
+      for f in gtk3-demo gtk3-widget-factory gtk3-icon-browser; do
+        sed 's/^\[Desktop Entry\]$/[Desktop Entry]\nNoDisplay=true/' \
+          ${pkgs.gtk3}/share/applications/$f.desktop \
+          > $out/share/applications/$f.desktop
+      done
     ''))
     git
     gh
