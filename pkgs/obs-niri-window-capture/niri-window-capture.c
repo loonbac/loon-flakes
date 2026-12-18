@@ -279,7 +279,9 @@ static guint64 lookup_node_serial(guint32 node_id) {
     registry = pw_core_get_registry(core, PW_VERSION_REGISTRY, 0);
     pw_registry_add_listener(registry, &hook, &serial_events, &lookup);
     pw_core_sync(core, PW_ID_CORE, 0);
-    pw_thread_loop_wait(loop);
+    /* No pw_thread_loop_wait: it can sleep forever here (sync reply
+     * races the wait). Unlock and poll instead; the loop thread then
+     * freely dispatches registry globals. Verified standalone. */
   }
   pw_thread_loop_unlock(loop);
 
