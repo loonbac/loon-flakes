@@ -43,12 +43,14 @@ Rectangle {
 
     implicitWidth: 400
     implicitHeight: columna.implicitHeight + 24
-    radius: 16
-    color: paleta.surface
+    // Mismo lenguaje visual que las píldoras de la barra (Barra.qml):
+    // fondo translúcido, borde claro sutil y radio de píldora lateral.
+    radius: 10
+    color: paleta.alfa(paleta.background, 0.88)
     border.width: 1
     border.color: notificacion.urgency === NotificationUrgency.Critical
         ? paleta.critical
-        : Qt.alpha(paleta.accent, 0.35)
+        : paleta.alfa(paleta.foreground, 0.25)
 
     Column {
         id: columna
@@ -65,7 +67,7 @@ Rectangle {
             color: paleta.foreground
             font.family: paleta.familia
             font.pixelSize: paleta.tamanoTexto
-            font.bold: true
+            font.weight: Font.DemiBold
             wrapMode: Text.Wrap
             maximumLineCount: 2
             elide: Text.ElideRight
@@ -91,6 +93,7 @@ Rectangle {
             color: Qt.alpha(paleta.foreground, 0.55)
             font.family: paleta.familia
             font.pixelSize: 11
+            font.weight: Font.DemiBold
             elide: Text.ElideRight
             visible: text.length > 0
         }
