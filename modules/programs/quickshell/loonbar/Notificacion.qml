@@ -20,10 +20,17 @@ Rectangle {
     property var paleta: null
 
     // Imagen adjunta si la app la manda (captura, avatar de Discord),
-    // si no el icono temático de la app.
+    // si no el icono temático de la app. Las rutas locales se normalizan
+    // a file:// (con espacios escapados): sin eso, Image no las carga.
+    function comoUrl(ruta) {
+        return ruta.startsWith("/") ? "file://" + encodeURI(ruta) : ruta;
+    }
+
     readonly property string fuenteImagen: notificacion.image !== ""
-        ? notificacion.image
-        : (notificacion.appIcon !== "" ? Quickshell.iconPath(notificacion.appIcon) : "")
+        ? comoUrl(notificacion.image)
+        : (notificacion.appIcon !== "" && notificacion.appIcon.includes("/")
+            ? comoUrl(notificacion.appIcon)
+            : (notificacion.appIcon !== "" ? Quickshell.iconPath(notificacion.appIcon) : ""))
 
     // Una imagen ancha es una vista previa (captura); una pequeña, un avatar.
     readonly property bool esPreview: imagenPreview.status === Image.Ready
@@ -127,7 +134,7 @@ Rectangle {
                         width: 14
                         height: 14
                         anchors.verticalCenter: parent.verticalCenter
-                        source: raiz.notificacion.appIcon !== ""
+                        source: raiz.notificacion.appIcon !== "" && !raiz.notificacion.appIcon.includes("/")
                             ? Quickshell.iconPath(raiz.notificacion.appIcon) : ""
                         fillMode: Image.PreserveAspectFit
                         visible: status === Image.Ready
