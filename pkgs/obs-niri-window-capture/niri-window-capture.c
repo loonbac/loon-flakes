@@ -575,6 +575,11 @@ static const char *source_name(void *unused) {
   return "Captura de juego";
 }
 
+static void on_app_audio(void *param, obs_source_t *source,
+                         const struct audio_data *audio, bool muted);
+static void on_child_audio(void *param, obs_source_t *source,
+                           const struct audio_data *audio, bool muted);
+
 static void *source_create(obs_data_t *settings, obs_source_t *source) {
   capture_data_t *data = g_new0(capture_data_t, 1);
   data->source = source;
@@ -596,6 +601,9 @@ static void *source_create(obs_data_t *settings, obs_source_t *source) {
          "[niri-application-capture] Application audio capture unavailable "
          "(obs-pipewire-audio-capture plugin missing?); video still works");
   }
+  if (data->audio_source != NULL)
+    obs_source_add_audio_capture_callback(data->audio_source, on_child_audio,
+                                          data);
   return data;
 }
 
@@ -784,60 +792,46 @@ static void source_render(void *pointer, gs_effect_t *effect) {
   g_mutex_unlock(&data->mutex);
 }
 
-static bool source_audio_render(void *data, uint64_t *ts_out,
-                                struct obs_source_audio_mix *audio_output,
-                                uint32_t mixers, size_t channels,
-                                size_t sample_rate) {
-  UNUSED_PARAMETER(mixers);
-  UNUSED_PARAMETER(channels);
-  UNUSED_PARAMETER(sample_rate);
-  capture_data_t *capture = data;
+static void relay_audio(obs_source_t *dst, obs_source_t *src,
+                        const struct audio_data *audio) {
+  struct obs_audio_info oai;
+  struct obs_source_audio out = {0};
+  out.frames = audio->frames;
+  out.timestamp = audio->timestamp;
+  out.speakers = obs_source_get_speaker_layout(src);
+  out.format = AUDIO_FORMAT_FLOAT_PLANAR;
+  out.samples_per_sec = obs_get_audio_info(&oai) ? oai.samples_per_sec : 48000;
+  for (size_t i = 0; i < MAX_AV_PLANES; i++)
+    out.data[i] = audio->data[i];
+  obs_source_output_audio(dst, &out);
+}
 
-  g_mutex_lock(&capture->mutex);
-  obs_source_t *audio = capture->audio_source;
-  bool success = false;
-  if (capture->capture_audio && audio != NULL &&
-      !obs_source_audio_pending(audio)) {
-    const uint64_t ts = obs_source_get_audio_timestamp(audio);
-    if (ts != 0) {
-      struct obs_source_audio_mix child_audio;
-      obs_source_get_audio_mix(audio, &child_audio);
-      /* libobs never copies audio_data back: the samples must land in
-       * the caller's buffers, not just have their pointers swapped. */
-      for (size_t mix = 0; mix < MAX_AUDIO_MIXES; mix++) {
-        if ((mixers & (1u << mix)) == 0)
-          continue;
-        for (size_t ch = 0; ch < channels; ch++) {
-          float *dst = audio_output->output[mix].data[ch];
-          float *src = child_audio.output[mix].data[ch];
-          if (dst != NULL && src != NULL)
-            memcpy(dst, src, sizeof(float) * AUDIO_OUTPUT_FRAMES);
-        }
-      }
-      if (!capture->audio_logged) {
-        float peak = 0.0f;
-        for (size_t ch = 0; ch < channels; ch++) {
-          float *samples = audio_output->output[0].data[ch];
-          if (samples != NULL) {
-            for (size_t f = 0; f < AUDIO_OUTPUT_FRAMES; f++) {
-              float a = samples[f] < 0 ? -samples[f] : samples[f];
-              if (a > peak)
-                peak = a;
-            }
-          }
-        }
-        if (peak > 0.0001f) {
-          capture->audio_logged = TRUE;
-          blog(LOG_INFO, "[niri-application-capture] audio flowing: %s",
-               obs_source_get_name(capture->source));
-        }
-      }
-      *ts_out = ts;
-      success = true;
+static void on_child_audio(void *param, obs_source_t *source,
+                           const struct audio_data *audio, bool muted) {
+  UNUSED_PARAMETER(source);
+  UNUSED_PARAMETER(muted);
+  capture_data_t *data = param;
+  if (data->audio_source == NULL)
+    return;
+  /* OBS meters and capture callbacks only fire on the push path
+   * (obs_source_output_audio); a pull-only audio_render leaves the
+   * mixer channel flat even when audio reaches the mix. Relay instead. */
+
+  if (!data->audio_logged && audio->data[0] != NULL) {
+    float peak = 0.0f;
+    for (uint32_t f = 0; f < audio->frames; f++) {
+      float a = ((const float *)audio->data[0])[f] < 0 ? -((const float *)audio->data[0])[f] : ((const float *)audio->data[0])[f];
+      if (a > peak)
+        peak = a;
+    }
+    if (peak > 0.0001f) {
+      data->audio_logged = TRUE;
+      blog(LOG_INFO, "[niri-application-capture] audio flowing: %s",
+           obs_source_get_name(data->source));
     }
   }
-  g_mutex_unlock(&capture->mutex);
-  return success;
+  if (data->capture_audio)
+    relay_audio(data->source, source, audio);
 }
 
 /* ------------------------------------------------------------------ */
@@ -875,6 +869,9 @@ static void *audio_source_create(obs_data_t *settings, obs_source_t *source) {
          "[niri-application-capture] Application audio capture unavailable "
          "(obs-pipewire-audio-capture plugin missing?)");
   }
+  if (data->audio_source != NULL)
+    obs_source_add_audio_capture_callback(data->audio_source, on_app_audio,
+                                          data);
   return data;
 }
 
@@ -1049,57 +1046,29 @@ static void audio_source_hide(void *pointer) {
   g_mutex_unlock(&data->mutex);
 }
 
-static bool audio_source_audio_render(void *data, uint64_t *ts_out,
-                                      struct obs_source_audio_mix *audio_output,
-                                      uint32_t mixers, size_t channels,
-                                      size_t sample_rate) {
-  UNUSED_PARAMETER(mixers);
-  UNUSED_PARAMETER(channels);
-  UNUSED_PARAMETER(sample_rate);
-  audio_capture_data_t *capture = data;
-  g_mutex_lock(&capture->mutex);
-  obs_source_t *audio = capture->audio_source;
-  bool success = false;
-  if (audio != NULL && !obs_source_audio_pending(audio)) {
-    const uint64_t ts = obs_source_get_audio_timestamp(audio);
-    if (ts != 0) {
-      struct obs_source_audio_mix child_audio;
-      obs_source_get_audio_mix(audio, &child_audio);
-      for (size_t mix = 0; mix < MAX_AUDIO_MIXES; mix++) {
-        if ((mixers & (1u << mix)) == 0)
-          continue;
-        for (size_t ch = 0; ch < channels; ch++) {
-          float *dst = audio_output->output[mix].data[ch];
-          float *src = child_audio.output[mix].data[ch];
-          if (dst != NULL && src != NULL)
-            memcpy(dst, src, sizeof(float) * AUDIO_OUTPUT_FRAMES);
-        }
-      }
-      if (!capture->audio_logged) {
-        float peak = 0.0f;
-        for (size_t ch = 0; ch < channels; ch++) {
-          float *samples = audio_output->output[0].data[ch];
-          if (samples != NULL) {
-            for (size_t f = 0; f < AUDIO_OUTPUT_FRAMES; f++) {
-              float a = samples[f] < 0 ? -samples[f] : samples[f];
-              if (a > peak)
-                peak = a;
-            }
-          }
-        }
-        if (peak > 0.0001f) {
-          capture->audio_logged = TRUE;
-          blog(LOG_INFO, "[niri-application-capture] audio flowing: %s",
-               obs_source_get_name(capture->source));
-        }
-      }
-      *ts_out = ts;
-      success = true;
+static void on_app_audio(void *param, obs_source_t *source,
+                         const struct audio_data *audio, bool muted) {
+  UNUSED_PARAMETER(source);
+  UNUSED_PARAMETER(muted);
+  audio_capture_data_t *data = param;
+
+  if (!data->audio_logged && audio->data[0] != NULL) {
+    float peak = 0.0f;
+    for (uint32_t f = 0; f < audio->frames; f++) {
+      float a = ((const float *)audio->data[0])[f] < 0 ? -((const float *)audio->data[0])[f] : ((const float *)audio->data[0])[f];
+      if (a > peak)
+        peak = a;
+    }
+    if (peak > 0.0001f) {
+      data->audio_logged = TRUE;
+      blog(LOG_INFO, "[niri-application-capture] audio flowing: %s",
+           obs_source_get_name(data->source));
     }
   }
-  g_mutex_unlock(&capture->mutex);
-  return success;
+  if (data->audio_source != NULL)
+    relay_audio(data->source, source, audio);
 }
+
 
 bool obs_module_load(void) {
   pw_init(NULL, NULL);
@@ -1122,7 +1091,6 @@ bool obs_module_load(void) {
       .get_width = source_width,
       .get_height = source_height,
       .video_render = source_render,
-      .audio_render = source_audio_render,
       .icon_type = OBS_ICON_TYPE_WINDOW_CAPTURE,
   };
   obs_register_source(&source_info);
@@ -1139,7 +1107,6 @@ bool obs_module_load(void) {
       .update = audio_source_update,
       .show = audio_source_show,
       .hide = audio_source_hide,
-      .audio_render = audio_source_audio_render,
       .icon_type = OBS_ICON_TYPE_WINDOW_CAPTURE,
   };
   obs_register_source(&audio_info);
