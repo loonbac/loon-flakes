@@ -8,7 +8,6 @@
 #   ~/.config/gtk-3.0/gtk.css        -> variables de acento de adw-gtk3 (apps GTK3 como virt-manager)
 #   ~/.config/loon-shell/colors.css  -> paleta compartida de la barra Quickshell (background, surface, foreground, accent, highlight, warning, critical, color0-15)
 #   ~/.config/loon-shell/accent.css  -> acento compartido (accent y on_accent)
-#   ~/.config/swaync/accent.css      -> acento de notificaciones (SwayNC)
 #
 # Regla de accent (decisión del dueño): SOLO los fondos animados (video)
 # actualizan el accent del sistema. Los backdrops estáticos (niri-backdrop)
@@ -157,10 +156,9 @@ def main():
     gtk3_css_path = os.path.join(home, '.config/gtk-3.0/gtk.css')
     shell_colors_path = os.path.join(home, '.config/loon-shell/colors.css')
     shell_accent_path = os.path.join(home, '.config/loon-shell/accent.css')
-    swaync_accent_path = os.path.join(home, '.config/swaync/accent.css')
     hypr_colors_path = os.path.join(home, '.config/hypr/colors.conf')
     
-    for p in [accent_txt_path, niri_kdl_path, gtk_css_path, gtk3_css_path, shell_colors_path, shell_accent_path, swaync_accent_path, hypr_colors_path]:
+    for p in [accent_txt_path, niri_kdl_path, gtk_css_path, gtk3_css_path, shell_colors_path, shell_accent_path, hypr_colors_path]:
         os.makedirs(os.path.dirname(p), exist_ok=True)
         
     atomic_write(accent_txt_path, accent_hex + '\n')
@@ -202,7 +200,6 @@ def main():
 @define-color color15 {fg_hex};
 """
     atomic_write(shell_accent_path, f'@define-color accent {accent_hex};\n@define-color on_accent {on_accent_hex};\n')
-    atomic_write(swaync_accent_path, f'@define-color accent {accent_hex};\n@define-color on_accent {on_accent_hex};\n')
         
     hypr_colors_content = f"""# Paleta dinámica generada desde el wallpaper
 $accent = rgb({accent_hex.lstrip('#')})
@@ -239,7 +236,6 @@ pkgs.writeShellScriptBin "accent-wallpaper" ''
   FFMPEG="${pkgs.ffmpeg}/bin/ffmpeg"
   MAGICK="${pkgs.imagemagick}/bin/magick"
   PYTHON="${pkgs.python3}/bin/python3"
-  SWAYNC_CLIENT="${pkgs.swaynotificationcenter}/bin/swaync-client"
   CACHE_ROOT="$HOME/.cache/accent-wallpaper"
   RUNTIME_DIR="''${XDG_RUNTIME_DIR:-/run/user/$(${pkgs.coreutils}/bin/id -u)}/accent-wallpaper"
 
@@ -272,7 +268,6 @@ pkgs.writeShellScriptBin "accent-wallpaper" ''
       atomic_copy "$cache/gtk3.css" "$HOME/.config/gtk-3.0/gtk.css"
     fi
     atomic_copy "$cache/loon-shell-accent.css" "$HOME/.config/loon-shell/accent.css"
-    atomic_copy "$cache/swaync-accent.css" "$HOME/.config/swaync/accent.css"
     atomic_copy "$cache/hypr-colors.conf" "$HOME/.config/hypr/colors.conf"
     # Publicar al final la paleta que relee la barra Quickshell.
     atomic_copy "$cache/loon-shell-colors.css" "$HOME/.config/loon-shell/colors.css"
@@ -294,7 +289,6 @@ pkgs.writeShellScriptBin "accent-wallpaper" ''
     fi
     ${pkgs.coreutils}/bin/cp "$HOME/.config/loon-shell/colors.css" "$temporary/loon-shell-colors.css"
     ${pkgs.coreutils}/bin/cp "$HOME/.config/loon-shell/accent.css" "$temporary/loon-shell-accent.css"
-    ${pkgs.coreutils}/bin/cp "$HOME/.config/swaync/accent.css" "$temporary/swaync-accent.css"
     ${pkgs.coreutils}/bin/cp "$HOME/.config/hypr/colors.conf" "$temporary/hypr-colors.conf"
     : > "$temporary/complete"
     ${pkgs.coreutils}/bin/mv -T "$temporary" "$cache" 2>/dev/null || \
@@ -375,7 +369,6 @@ pkgs.writeShellScriptBin "accent-wallpaper" ''
 
   if [ -f "$PALETTE_CACHE/complete" ]; then
     apply_cached_palette "$PALETTE_CACHE"
-    "$SWAYNC_CLIENT" -R 2>/dev/null || true
     echo "Paleta cacheada aplicada: $TARGET"
     exit 0
   fi
@@ -404,6 +397,4 @@ pkgs.writeShellScriptBin "accent-wallpaper" ''
   # accent.css sin esperar a FileView ni reiniciar su unidad.
   notificar_barra
 
-  # Recargar notificaciones SwayNC
-  "$SWAYNC_CLIENT" -R 2>/dev/null || true
 ''
