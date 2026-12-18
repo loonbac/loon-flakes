@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Pausa mpvpaper cuando una ventana opaca cubre un workspace visible."""
+"""Pausa mpvpaper cuando una ventana opaca cubre todas las salidas visibles."""
 
 from __future__ import annotations
 
@@ -24,19 +24,27 @@ class VisibilityState:
         self.windows: dict[int, dict[str, Any]] = {}
 
     def opaque_window_visible(self) -> bool:
-        """Comprueba la ventana activa de cada workspace visible por salida."""
-        for workspace in self.workspaces.values():
-            if not workspace.get("is_active"):
-                continue
+        """True solo si toda salida visible tiene una ventana opaca activa.
+
+        Cada salida muestra el fondo tras su workspace activo: si alguna lo
+        deja ver (workspace vacío o app transparente), la animación sigue
+        en esa salida aunque otra esté tapada. mpvpaper es un solo proceso
+        para todas las salidas, así que pausar por una sola pantalla
+        congelaba también las que sí mostraban el fondo.
+        """
+        active = [ws for ws in self.workspaces.values() if ws.get("is_active")]
+        if not active:
+            return False
+        for workspace in active:
             window_id = workspace.get("active_window_id")
             if window_id is None:
-                continue
+                return False
             window = self.windows.get(window_id)
-            # Durante actualizaciones no atómicas, pausar de forma conservadora
-            # hasta que llegue la descripción de la ventana.
-            if window is None or window.get("app_id") not in TRANSPARENT_APP_IDS:
-                return True
-        return False
+            # Durante actualizaciones no atómicas, esta salida cuenta como
+            # opaca de forma conservadora hasta que llegue la descripción.
+            if window is not None and window.get("app_id") in TRANSPARENT_APP_IDS:
+                return False
+        return True
 
     def update(self, event: dict[str, Any]) -> bool:
         """Aplica un evento; devuelve True si puede cambiar la visibilidad."""
