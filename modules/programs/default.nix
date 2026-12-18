@@ -18,8 +18,6 @@
     ./obs-studio
     ./obs-pwvideo
     ./hyprlock
-    ./waydroid
-    ./virtualbox
     ./gentle-ai
     ./pi-ssh-clipboard
     ./pear-desktop

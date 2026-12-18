@@ -22,8 +22,8 @@ exactos y las trampas aprendidas en el camino.
 ## Contexto general
 
 - **Máquinas** (NixOS 26.05; dos hosts en `flake.nix` → `nixosConfigurations`):
-  - `loon-laptop` (Dell, `192.168.0.2`) — portátil Intel, el único con `power.nix`.
-  - `nixos-pc` (ASRock B550/Ryzen 7 5700X/NVIDIA, `192.168.0.10`) — escritorio
+  - `loon-laptop` (Dell, `loon-laptop`) — portátil Intel, el único con `power.nix`.
+  - `nixos-pc` (ASRock B550/Ryzen 7 5700X/NVIDIA, `nixos-pc`) — escritorio
     y máquina principal.
 - **Objetivo de paridad**: ambas máquinas comparten la misma configuración de
   usuario (apps, shell, terminal, temas, atajos, sesión). `nixos-pc` es la
@@ -34,8 +34,8 @@ exactos y las trampas aprendidas en el camino.
   se quedan solo ahí); `loon-laptop` = solo productividad (OBS queda pelado, sin
   gaming por ahora). Los servicios de batería (`power.nix`, `ts-bypass`,
   `moonlight-power`) son exclusivos de la laptop; la PC no los lleva.
-- **Acceso SSH**: `ssh loonbac@192.168.0.2` o
-  `ssh loonbac@192.168.0.10`, con la clave `~/.ssh/id_ed25519`
+- **Acceso SSH**: `ssh loonbac@loon-laptop` o
+  `ssh loonbac@nixos-pc`, con la clave `~/.ssh/id_ed25519`
   (la máquina local ya tiene la clave en `authorized_keys`, **sin contraseña**).
   La autenticación por contraseña por SSH está **desactivada** (`PasswordAuthentication = false`).
 - **Repositorio de config**: `~/.nixos` en la máquina remota, es un repo git
@@ -82,8 +82,8 @@ exactos y las trampas aprendidas en el camino.
     ├── networking/            # networkmanager, firewall
     ├── services/              # openssh, tailscale (+ts-bypass), udisks2, nixos-updates,
     │                          #   moonlight-power
-    ├── programs/              # 19 módulos: fish, ghostty, rust, gtk, hyprlock, nautilus,
-    │                          #   quickshell, yazi, wine, virtualbox, waydroid,
+    ├── programs/              # 18 módulos: fish, ghostty, rust, gtk, hyprlock, nautilus,
+    │                          #   quickshell, yazi, wine,
     │                          #   equibop, gentle-ai, obs-studio, obs-pwvideo,
     │                          #   pi-ssh-clipboard, pear-desktop (Pear + sink virtual pear_twitch)
     ├── wayland/
@@ -184,7 +184,7 @@ misma razón y separar lo que tiene dueño, dependencias o ciclo de vida propios
 8. **Sin abstracciones para futuros imaginados.** Ni overlays/`nixosModules`
    exportados sin consumidor real, ni paquetes sin referencias, ni cargas
    pesadas activadas en todos los hosts sin necesidad: una capacidad pesada
-   (virtualbox, waydroid, wine) se activa con opción `enable` o solo donde se
+   (wine) se activa con opción `enable` o solo donde se
    usa.
 9. **Verificación proporcionada.** Existe: `niri-config-check` (valida
    `config.kdl` en el build), `niri validate --config`, la aserción de tmpfiles
@@ -210,13 +210,13 @@ misma razón y separar lo que tiene dueño, dependencias o ciclo de vida propios
 | Composición explícita | Cumple | `mkHost` + `hosts/<host>/default.nix` (korosoft, host inexistente con import cruzado, fue eliminado el 2026-09-22) |
 | `pkgs/` sin vertederos | Cumple | 43 paquetes con nombre por concepto; sin `utils/` ni `helpers/` |
 | Sin duplicación | Parcial | `fish` unificado (se instalaba por tres vías: `systemPackages`, `programs.fish` y el shell del usuario). `ghostty`/`yazi`/`notepad-next` **no** estaban duplicados: sus módulos solo escriben configuración y referencian el binario. Sigue pendiente el patrón de tmpfiles repetido |
-| Sin abstracciones muertas | Parcial | `pkgs/vision-cursor/` retirado (huérfano real: sin consumidor en el árbol vivo). Siguen los overlays exportados sin consumidor y virtualbox/waydroid/wine globales |
+| Sin abstracciones muertas | Parcial | `pkgs/vision-cursor/` retirado (huérfano real: sin consumidor en el árbol vivo). Siguen los overlays exportados sin consumidor y wine global |
 | Verificación proporcionada | Cumple | checks de niri/tmpfiles/tests, y `checks.${system}` del flake evalúa ambos hosts sin construirlos (`nix flake check --no-build`) |
 | Cambios acotados | Práctica | se exige en cada tarea (sección 3 del manifiesto, «Durante la edición: contención») |
 
 ### Deudas conocidas (orden de abordaje sugerido)
 
-1. Activar virtualbox/waydroid/wine/obs-studio solo donde se usan (opción
+1. Activar wine solo donde se usa (opción
    `enable`).
 2. Decidir si los overlays/`nixosModules` exportados tienen consumidor externo
    real (hoy son aliases de compatibilidad; si no lo tiene, retirarlos).
@@ -490,7 +490,7 @@ y `cert` (solo claves), leído de `modules/services/openssh/ssh-auth-mode`.
 - **Firewall**: VMs solo pueden usar DHCP/DNS (puertos 53 TCP/UDP y 67 UDP) desde el host; el resto de servicios del host (SSH, puertos de desarrollo 5173/8080, puertos publicados por Docker) siguen cerrados a las VMs. El firewall usa iptables (nftables está desactivado).
 
 - **Archivo**: `hosts/nixos-pc/virtualisation.nix`.
-- **Razón**: el kernel de nixos-pc arranca con `module.sig_enforce=1` y `lockdown=integrity` (`hosts/nixos-pc/eac.nix`), así que solo acepta módulos firmados por la CA de CachyOS EAC. VirtualBox (`vboxdrv`) y VMware (`vmmon`/`vmnet`) necesitan módulos fuera del árbol sin esa firma, por eso son incompatibles; KVM (`kvm`/`kvm_amd`) viene en el kernel y ya llega firmado. No se declara ningún `boot.extraModulePackages`. Los juegos con EAC tampoco corren dentro de la VM: el invitado no expone el entorno firmado que EAC espera.
+- **Razón**: el kernel de nixos-pc arranca con `module.sig_enforce=1` y `lockdown=integrity` (`hosts/nixos-pc/eac.nix`), así que solo acepta módulos firmados por la CA de CachyOS EAC. KVM (`kvm`/`kvm_amd`) viene en el kernel y ya llega firmado, así que no hacen falta módulos fuera del árbol sin esa firma. No se declara ningún `boot.extraModulePackages`. Los juegos con EAC tampoco corren dentro de la VM: el invitado no expone el entorno firmado que EAC espera.
 - **GUI**: GNOME Boxes. virt-manager retirado por ser demasiado técnico.
 - **Gotcha qemu:///session (RLIMIT_CORE)**: la política de coredump (`modules/system/coredump.nix`) deja el RLIMIT_CORE duro de la sesión en 0 y libvirt intenta subirlo a unlimited al arrancar la VM → `cannot limit core file size ... Operation not permitted` y la VM no arranca. Se arregla con `max_core = 0` en `~/.config/libvirt/qemu.conf` (sembrado por tmpfiles en `hosts/nixos-pc/virtualisation.nix`) y reiniciando la sesión de virtqemud.
 - **Verificación**: `virsh -c qemu:///system list --all`, `/dev/kvm`, `lsmod | grep kvm`, `gnome-boxes` abre.
@@ -505,8 +505,8 @@ y `cert` (solo claves), leído de `modules/services/openssh/ssh-auth-mode`.
   activa el túnel en el siguiente arranque; `ts-bypass off` lo elimina.
 - **Peer relay**: `elastika-vps` escucha en UDP 41641 y su transporte normal
   de Tailscale usa UDP 41642. El grant central permite a `loon-laptop`
-  (`100.81.168.104`) y `nixos-pc` (`100.73.247.39`) usar el relay
-  (`100.93.232.28`). El relay queda siempre disponible; el toggle solo cambia
+  (`loon-laptop`) y `nixos-pc` (`nixos-pc`) usar el relay
+  (`elastika-vps`). El relay queda siempre disponible; el toggle solo cambia
   el transporte del cliente de la laptop.
 - Tailscale debe recibir **solo** `ALL_PROXY=socks5://127.0.0.1:1080`.
   Nunca configurar `HTTP_PROXY`/`HTTPS_PROXY` con esquema SOCKS5: el cliente
@@ -727,7 +727,7 @@ y `cert` (solo claves), leído de `modules/services/openssh/ssh-auth-mode`.
   No volver a duplicarlos con `spawn-at-startup`; comprobarlos con
   `systemctl --user status loon-niri-session.target`.
 - **scp**: no expande `~` en el destino → usar rutas completas
-  (`loonbac@192.168.0.2:/home/loonbac/.nixos/...`).
+  (`loonbac@loon-laptop:/home/loonbac/.nixos/...`).
 - **niri KDL**: los booleanos se escriben `prop true` (no `prop=true`); los
   `match` son regex (usar `.*`, no `*`).
 - **GTK4 (Rust)**:
@@ -807,8 +807,8 @@ y `cert` (solo claves), leído de `modules/services/openssh/ssh-auth-mode`.
 
 ```bash
 # Conexión
-ssh loonbac@192.168.0.2
-ssh loonbac@192.168.0.10
+ssh loonbac@loon-laptop
+ssh loonbac@nixos-pc
 
 # Rebuild (desde ~/.nixos)
 rebuild              # switch: por SSH se desacopla en una unidad systemd independiente
@@ -828,7 +828,7 @@ nix flake show
 nix flake update
 
 # Subir archivos al repo remoto
-scp -i ~/.ssh/id_ed25519 <archivo> loonbac@192.168.0.2:/home/loonbac/.nixos/<ruta>
+scp -i ~/.ssh/id_ed25519 <archivo> loonbac@loon-laptop:/home/loonbac/.nixos/<ruta>
 ```
 
 ---
@@ -913,7 +913,7 @@ más lento, un PR por mejora con números de antes y después.
 
 #### Dónde corren
 
-1. **nixos-laptop**, por Tailscale: `loonbac@100.81.168.104` (sin contraseña). Es el valor
+1. **nixos-laptop**, por Tailscale: `loonbac@loon-laptop` (sin contraseña). Es el valor
    por defecto de `ci/ci-local`; otro host con `CI_LOCAL_HOST`.
 2. **Si no funciona** (no conecta o no puede preparar el árbol), `ci/ci-local` cae solo a
    esta PC y lo deja escrito en la atestación (`host local:<nombre>`). Decirlo en el reporte.

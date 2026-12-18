@@ -131,7 +131,6 @@ in
     # fish no se declara aquí: lo instala `programs.fish` (modules/programs/fish)
     # y, además, `users.users.<tu-usuario>.shell`. Una sola dueña por paquete.
     psmisc             # killall, pstree, fuser
-    lzip               # compresión lz (requisito de waydroid_script)
     yazi
     # Navegación con wrap entre workspaces (Super+Left/Right).
     (pkgs.callPackage ../../pkgs/niri-cycle { })

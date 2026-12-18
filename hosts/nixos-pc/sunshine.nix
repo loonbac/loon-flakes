@@ -73,7 +73,7 @@ let
     bind_address=0.0.0.0
     port=48189
     origin_web_ui_allowed=wan
-    csrf_allowed_origins=https://100.73.247.39:48190,https://192.168.0.10:48190,https://localhost:48190
+    csrf_allowed_origins=https://nixos-pc:48190,https://localhost:48190
     capture=kms
     # KMS compara output_name contra los nombres que imprime al arrancar
     # ("Monitor N es DP-2"). El valor "1" no coincide con ninguno y cae al
@@ -117,7 +117,7 @@ in
     settings = {
       sunshine_name = "nixos-pc";
       address_family = "both";
-      csrf_allowed_origins = "https://192.168.0.10:47990";
+      csrf_allowed_origins = "https://nixos-pc:47990";
       capture = "kms";
       # Sunshine 2026.516 interpreta incorrectamente el nombre estable DP-2
       # con KMS; su listado de arranque asigna el monitor principal al ID 1.
