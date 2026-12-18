@@ -17,10 +17,20 @@
 #    del paquete ya los pone en el PATH del binario.
 { pkgs, lucioleSrc, ... }:
 
+let
+  # file-roller sigue instalado para que luciole abra archivos comprimidos,
+  # pero oculto de los launchers (loon-launch respeta NoDisplay=true).
+  fileRollerOculto = pkgs.file-roller.overrideAttrs (old: {
+    postInstall = (old.postInstall or "") + ''
+      sed -i 's/^\[Desktop Entry\]$/[Desktop Entry]\nNoDisplay=true/' \
+        $out/share/applications/org.gnome.FileRoller.desktop
+    '';
+  });
+in
 {
   environment.systemPackages = [
     (pkgs.callPackage ../../../pkgs/luciole { src = lucioleSrc; })
-    pkgs.file-roller
+    fileRollerOculto
     pkgs.p7zip
   ];
 
