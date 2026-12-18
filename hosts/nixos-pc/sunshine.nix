@@ -59,6 +59,14 @@ let
     env = { };
     apps = [ { name = "Escritorio"; image = "desktop.png"; } ];
   });
+  # Sunshine sólo siembra file_apps cuando no existe; el archivo no puede
+  # vivir en /nix/store porque el store es de sólo lectura y el GC puede
+  # retirar el path (el arranque falla al copiar el apps.json por defecto).
+  desktopInit = pkgs.writeShellScript "sunshine-desktop-init" ''
+    ${pkgs.coreutils}/bin/install -d -m 0700 ${desktopStateDir} ${desktopStateDir}/credentials
+    [ -e ${desktopStateDir}/apps.json ] || \
+      ${pkgs.coreutils}/bin/install -m 0644 ${desktopApps} ${desktopStateDir}/apps.json
+  '';
   desktopConfig = pkgs.writeText "sunshine-desktop.conf" ''
     sunshine_name=nixos-pc-escritorio
     address_family=ipv4
@@ -67,14 +75,17 @@ let
     origin_web_ui_allowed=wan
     csrf_allowed_origins=https://100.73.247.39:48190,https://192.168.0.10:48190,https://localhost:48190
     capture=kms
-    output_name=1
+    # KMS compara output_name contra los nombres que imprime al arrancar
+    # ("Monitor N es DP-2"). El valor "1" no coincide con ninguno y cae al
+    # índice 0 (HDMI-A-2). DP-2 es el monitor principal real.
+    output_name=DP-2
     encoder=vulkan
     keyboard=enabled
     mouse=enabled
     controller=disabled
     native_pen_touch=disabled
     system_tray=disabled
-    file_apps=${desktopApps}
+    file_apps=${desktopStateDir}/apps.json
     credentials_file=${desktopStateDir}/sunshine_state.json
     file_state=${desktopStateDir}/sunshine_state.json
     pkey=${desktopStateDir}/credentials/cakey.pem
@@ -166,7 +177,7 @@ in
       StartLimitIntervalSec = 0;
     };
     serviceConfig = {
-      ExecStartPre = "${pkgs.coreutils}/bin/install -d -m 0700 ${desktopStateDir} ${desktopStateDir}/credentials";
+      ExecStartPre = "${desktopInit}";
       ExecStart = "${config.security.wrapperDir}/sunshine ${desktopConfig}";
       Restart = "on-failure";
       RestartSec = "5s";
