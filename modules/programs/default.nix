@@ -22,5 +22,6 @@
     ./pi-ssh-clipboard
     ./pear-desktop
     ./anydesk
+    ./helium
   ];
 }
