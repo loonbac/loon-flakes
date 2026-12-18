@@ -26,6 +26,10 @@ stdenv.mkDerivation (finalAttrs: {
     hash = "sha256-CCzeK5JyCWnIcty5xaDV5uCxvrMVx50f8SoLZnlF658=";
   };
 
+  # Offer only the linear dmabuf modifier: NVIDIA implicit tiled modifiers
+  # from niri casts fail gs import and Renegotiate forever (black source).
+  patches = [ ./linear-modifier.patch ];
+
   nativeBuildInputs = [ cmake ninja pkg-config ];
   buildInputs = [ obs-studio pipewire libdrm libGL.dev ];
 
