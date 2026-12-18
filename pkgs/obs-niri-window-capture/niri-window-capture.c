@@ -14,6 +14,7 @@
  */
 
 #include <gio/gio.h>
+#include <json-glib/json-glib.h>
 #include <obs/obs-module.h>
 #include <obs/util/platform.h>
 #include <pipewire/core.h>
@@ -807,6 +808,188 @@ static bool source_audio_render(void *data, uint64_t *ts_out,
   return success;
 }
 
+/* ------------------------------------------------------------------ */
+/* Audio-only application capture                                   */
+
+typedef struct {
+  obs_source_t *source;
+  obs_source_t *audio_source;
+  obs_data_t *settings;
+  GMutex mutex;
+  gboolean showing;
+} audio_capture_data_t;
+
+static const char *audio_source_name(void *unused) {
+  UNUSED_PARAMETER(unused);
+  return "Captura de audio de aplicación";
+}
+
+static void *audio_source_create(obs_data_t *settings, obs_source_t *source) {
+  audio_capture_data_t *data = g_new0(audio_capture_data_t, 1);
+  data->source = source;
+  data->settings = settings;
+  obs_data_addref(settings);
+  g_mutex_init(&data->mutex);
+
+  obs_data_t *child_settings = obs_data_create();
+  obs_data_set_string(child_settings, "TargetName",
+                      obs_data_get_string(settings, "TargetName"));
+  data->audio_source = obs_source_create_private(
+      "pipewire_audio_application_capture", NULL, child_settings);
+  obs_data_release(child_settings);
+  if (data->audio_source == NULL) {
+    blog(LOG_WARNING,
+         "[niri-application-capture] Application audio capture unavailable "
+         "(obs-pipewire-audio-capture plugin missing?)");
+  }
+  return data;
+}
+
+static void audio_source_destroy(void *pointer) {
+  audio_capture_data_t *data = pointer;
+  if (data->audio_source != NULL) {
+    if (data->showing) {
+      obs_source_remove_active_child(data->source, data->audio_source);
+      obs_source_dec_showing(data->audio_source);
+    }
+    obs_source_release(data->audio_source);
+  }
+  obs_data_release(data->settings);
+  g_mutex_clear(&data->mutex);
+  g_free(data);
+}
+
+static void audio_source_defaults(obs_data_t *settings) {
+  obs_data_set_default_string(settings, "TargetName", "");
+}
+
+/* Fill the target list with the process names of apps currently playing
+ * audio, from a pw-dump snapshot. The saved selection is kept as an item
+ * even when that app is not running right now. */
+static void populate_audio_apps(obs_property_t *list, const char *current) {
+  GHashTable *seen =
+      g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
+  if (current != NULL && current[0] != '\0') {
+    obs_property_list_add_string(list, current, current);
+    g_hash_table_add(seen, g_strdup(current));
+  }
+
+  GError *error = NULL;
+  GSubprocess *proc = g_subprocess_new(G_SUBPROCESS_FLAGS_STDOUT_PIPE |
+                                           G_SUBPROCESS_FLAGS_STDERR_SILENCE,
+                                       &error, "pw-dump", NULL);
+  gchar *out = NULL;
+  if (proc != NULL &&
+      g_subprocess_communicate_utf8(proc, NULL, NULL, &out, NULL, &error)) {
+    JsonParser *parser = json_parser_new();
+    if (json_parser_load_from_data(parser, out, -1, &error)) {
+      JsonArray *nodes = json_node_get_array(json_parser_get_root(parser));
+      if (nodes != NULL) {
+        for (guint i = 0; i < json_array_get_length(nodes); i++) {
+          JsonObject *node = json_array_get_object_element(nodes, i);
+          JsonObject *info =
+              node != NULL ? json_object_get_object_member(node, "info") : NULL;
+          JsonObject *props =
+              info != NULL ? json_object_get_object_member(info, "props") : NULL;
+          if (props == NULL)
+            continue;
+          const gchar *media_class =
+              json_object_get_string_member(props, "media.class");
+          const gchar *binary = json_object_get_string_member(
+              props, "application.process.binary");
+          if (binary == NULL || binary[0] == '\0' || media_class == NULL ||
+              strstr(media_class, "Audio") == NULL)
+            continue;
+          if (!g_hash_table_contains(seen, binary)) {
+            obs_property_list_add_string(list, binary, binary);
+            g_hash_table_add(seen, g_strdup(binary));
+          }
+        }
+      }
+    }
+    g_object_unref(parser);
+  }
+  if (error != NULL)
+    g_clear_error(&error);
+  g_free(out);
+  if (proc != NULL)
+    g_object_unref(proc);
+  g_hash_table_destroy(seen);
+}
+
+static obs_properties_t *audio_source_properties(void *pointer) {
+  audio_capture_data_t *data = pointer;
+  obs_properties_t *properties = obs_properties_create();
+  obs_property_t *target = obs_properties_add_list(
+      properties, "TargetName", "Aplicación", OBS_COMBO_TYPE_EDITABLE,
+      OBS_COMBO_FORMAT_STRING);
+  populate_audio_apps(target,
+                      obs_data_get_string(data->settings, "TargetName"));
+  obs_properties_add_text(
+      properties, "audio_note",
+      "Selecciona la app por su nombre de proceso (instalada o en marcha). "
+      "Si la app está cerrada, la fuente queda muda y captura sola al abrirla. "
+      "Ejemplos: «equibop» Discord, «java» Minecraft, «wine64-preloader» juegos Proton.",
+      OBS_TEXT_INFO);
+  return properties;
+}
+
+static void audio_source_update(void *pointer, obs_data_t *settings) {
+  audio_capture_data_t *data = pointer;
+  if (data->audio_source == NULL)
+    return;
+  obs_data_t *child_settings = obs_data_create();
+  obs_data_set_string(child_settings, "TargetName",
+                      obs_data_get_string(settings, "TargetName"));
+  obs_source_update(data->audio_source, child_settings);
+  obs_data_release(child_settings);
+}
+
+static void audio_source_show(void *pointer) {
+  audio_capture_data_t *data = pointer;
+  g_mutex_lock(&data->mutex);
+  data->showing = TRUE;
+  if (data->audio_source != NULL) {
+    obs_source_inc_showing(data->audio_source);
+    obs_source_add_active_child(data->source, data->audio_source);
+  }
+  g_mutex_unlock(&data->mutex);
+}
+
+static void audio_source_hide(void *pointer) {
+  audio_capture_data_t *data = pointer;
+  g_mutex_lock(&data->mutex);
+  data->showing = FALSE;
+  if (data->audio_source != NULL) {
+    obs_source_remove_active_child(data->source, data->audio_source);
+    obs_source_dec_showing(data->audio_source);
+  }
+  g_mutex_unlock(&data->mutex);
+}
+
+static bool audio_source_audio_render(void *data, uint64_t *ts_out,
+                                      struct obs_source_audio_mix *audio_output,
+                                      uint32_t mixers, size_t channels,
+                                      size_t sample_rate) {
+  UNUSED_PARAMETER(mixers);
+  UNUSED_PARAMETER(channels);
+  UNUSED_PARAMETER(sample_rate);
+  audio_capture_data_t *capture = data;
+  g_mutex_lock(&capture->mutex);
+  obs_source_t *audio = capture->audio_source;
+  bool success = false;
+  if (audio != NULL && !obs_source_audio_pending(audio)) {
+    const uint64_t ts = obs_source_get_audio_timestamp(audio);
+    if (ts != 0) {
+      *ts_out = ts;
+      obs_source_get_audio_mix(audio, audio_output);
+      success = true;
+    }
+  }
+  g_mutex_unlock(&capture->mutex);
+  return success;
+}
+
 bool obs_module_load(void) {
   pw_init(NULL, NULL);
   static struct obs_source_info source_info = {
@@ -831,6 +1014,25 @@ bool obs_module_load(void) {
       .icon_type = OBS_ICON_TYPE_WINDOW_CAPTURE,
   };
   obs_register_source(&source_info);
+
+  static struct obs_source_info audio_info = {
+      .id = "niri-audio-capture-source",
+      .type = OBS_SOURCE_TYPE_INPUT,
+      /* Like scenes: composite without the AUDIO flag, audio_render does
+       * the work (libobs rejects COMPOSITE|AUDIO). */
+      .output_flags = OBS_SOURCE_COMPOSITE | OBS_SOURCE_DO_NOT_DUPLICATE,
+      .get_name = audio_source_name,
+      .create = audio_source_create,
+      .destroy = audio_source_destroy,
+      .get_defaults = audio_source_defaults,
+      .get_properties = audio_source_properties,
+      .update = audio_source_update,
+      .show = audio_source_show,
+      .hide = audio_source_hide,
+      .audio_render = audio_source_audio_render,
+      .icon_type = OBS_ICON_TYPE_WINDOW_CAPTURE,
+  };
+  obs_register_source(&audio_info);
   blog(LOG_INFO, "[niri-application-capture] Plugin loaded");
   return true;
 }

@@ -7,11 +7,12 @@
   obs-studio,
   glib,
   pipewire,
+  json-glib,
 }:
 
 stdenv.mkDerivation {
   pname = "obs-niri-window-capture";
-  version = "0.3.2";
+  version = "0.4.0";
 
   src = ./.;
 
@@ -25,6 +26,7 @@ stdenv.mkDerivation {
     obs-studio
     glib
     pipewire
+    json-glib
   ];
 
   meta = {
