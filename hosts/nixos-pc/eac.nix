@@ -79,9 +79,9 @@ in
     "sysctl.kernel.kexec_load_disabled=1"
   ];
 
-  # Módulos out-of-tree sin firma de CachyOS (como vboxdrv) no pueden cargarse
-  # bajo `module.sig_enforce=1` y `lockdown=integrity`.
-  virtualisation.virtualbox.host.enable = lib.mkForce false;
+  # Los módulos out-of-tree sin firma de CachyOS no pueden cargarse bajo
+  # `module.sig_enforce=1` y `lockdown=integrity`; por eso la virtualización
+  # de esta máquina es KVM (módulos in-tree ya firmados, ver virtualisation.nix).
 
   # RTX 3060 (Ampere): usa los módulos NVIDIA open pre-firmados por CachyOS.
   nixpkgs.config.nvidia.acceptLicense = true;

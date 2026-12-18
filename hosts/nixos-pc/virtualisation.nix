@@ -2,14 +2,12 @@
 #
 # libvirt/KVM para máquinas virtuales en nixos-pc, compatible con el kernel firmado EAC.
 #
-# Por qué KVM/libvirt y no VirtualBox/VMware:
+# Por qué KVM/libvirt:
 # - El kernel arranca con `module.sig_enforce=1` y `lockdown=integrity`
 #   (hosts/nixos-pc/eac.nix), así que solo acepta módulos firmados por la CA de CachyOS EAC.
 # - `kvm`, `kvm_amd` y `vfio` son módulos in-tree del kernel y ya llegan firmados; cargan sin
-#   `boot.extraModulePackages` ni ningún módulo out-of-tree.
-# - VirtualBox (`vboxdrv`) y VMware (`vmmon`/`vmnet`) necesitan módulos fuera del árbol sin esa
-#   firma, por eso no se pueden usar. VirtualBox queda desactivado en hosts/nixos-pc/eac.nix:78
-#   (`virtualisation.virtualbox.host.enable = lib.mkForce false;`); no reactivarlo aquí.
+#   `boot.extraModulePackages` ni ningún módulo out-of-tree. Cualquier solución que necesite
+#   módulos fuera del árbol sin esa firma queda fuera por diseño en esta máquina.
 # - Los juegos con EAC tampoco corren dentro de la VM: el invitado no expone el entorno firmado
 #   que EAC espera.
 

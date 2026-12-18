@@ -174,8 +174,6 @@
         port = port.packages.${system}.default;
         # Notificador de batería baja crítica (<=10%)
         battery-notify = pkgs.callPackage ./pkgs/battery-notify { };
-        # Lanza apps de Android (Waydroid) levantando contenedor+sesión bajo demanda.
-        waydroid-app = pkgs.callPackage ./pkgs/waydroid-app { };
         # Control de brillo con suelo mínimo del 10% remapeado a 0%
         screen-brightness = pkgs.callPackage ./pkgs/screen-brightness { };
         gentle-ai = gentleAiLauncher;

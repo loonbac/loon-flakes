@@ -67,6 +67,11 @@ layout {
     }
 }
 
+// El overlay de atajos de niri no debe salir al iniciar la sesión.
+hotkey-overlay {
+    skip-at-startup;
+}
+
 // Sin atajos por defecto: solo los binds explícitos de aquí.
 
 // Lanza el fondo animado al iniciar la sesión (usa el video seteado o el único).
@@ -92,8 +97,6 @@ binds {
     Super+Space { spawn "loon-launch"; }
     // Explorador de archivos (Nautilus) con Super+E, como en Windows.
     Super+E { spawn "nautilus"; }
-    // Android (Waydroid): arranca la sesión si no está y muestra la ventana.
-    Super+D { spawn "waydroid" "show-full-ui"; }
     Super+Q { close-window; }
     Super+F { maximize-column; }
     // Alternar la ventana enfocada entre el mosaico y el modo flotante.
@@ -150,7 +153,7 @@ binds {
 // sólido, para no tapar la transparencia de las ventanas.
 window-rule {
     match app-id=".*"
-    exclude app-id=r#"^(waydroid(\..*)?|com\.waydroid\..*|loon-launch|dev\.loonbac\.loonlaunch|windowkill.*)$"#
+    exclude app-id=r#"^(loon-launch|dev\.loonbac\.loonlaunch|windowkill.*)$"#
     open-maximized true
 
     geometry-corner-radius 12

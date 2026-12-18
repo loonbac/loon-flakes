@@ -5,7 +5,7 @@
 {
   virtualisation.docker.enable = true;
 
-  # Usuario con acceso al socket del daemon sin sudo (misma pauta que waydroid).
+  # Usuario con acceso al socket del daemon sin sudo.
   users.users.${config.loon.username}.extraGroups = [ "docker" ];
 
   # Compose v2 para declarar stacks de contenedores.
