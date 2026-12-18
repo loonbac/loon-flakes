@@ -6,7 +6,6 @@ let
   tiktokLive = pkgs.callPackage ../../pkgs/obs-tiktok-live { };
   obsAitumVertical = pkgs.callPackage ../../pkgs/obs-aitum-vertical { };
   obsAudioMonitor = pkgs.callPackage ../../pkgs/obs-audio-monitor { };
-  obsNiriWindowCapture = pkgs.callPackage ../../pkgs/obs-niri-window-capture { };
 
   # OBS no ofrece una ruta declarativa global para scripts: los guarda dentro
   # de cada colección de escenas. Este wrapper registra el script de forma
@@ -41,7 +40,6 @@ let
 in
 {
   loon.programs.obs-studio.enable = true;
-  programs.obs-pwvideo.enable = true;
 
   # El PC es la máquina de streaming: OBS captura `pear_twitch.monitor`.
   programs.pear-desktop.twitchSink = true;
@@ -51,9 +49,7 @@ in
     obsAitumVertical
     pkgs.obs-studio-plugins.obs-aitum-multistream
     obsAudioMonitor
-    obsNiriWindowCapture
     obsNvidiaRuntime
-    pkgs.obs-studio-plugins.obs-pipewire-audio-capture
   ];
 
   # Ruta estable que OBS conserva en la colección aunque cambie la generación.
