@@ -27,5 +27,7 @@
   "widgets": [
     "dnd",
     "notifications"
-  ]
+  ],
+  "notification-window-width": 400,
+  "notification-window-height": 200
 }
