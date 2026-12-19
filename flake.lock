@@ -214,11 +214,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797654369,
-        "narHash": "sha256-w9h6DOyBu4BnCxaynZJfirMexqa9CtUEnV7STUgbF5o=",
+        "lastModified": 1797655083,
+        "narHash": "sha256-ohpYbyRV9Xjai3B9gr2/9zavG4KLXtJl9a0Xc802f2I=",
         "owner": "loonbac",
         "repo": "ressy-clips",
-        "rev": "3c355ccc0859c03c29d6fc4d28a1c9ca0d579d2a",
+        "rev": "3258a63ccd380b3e436a51cc19e04411b1850dec",
         "type": "github"
       },
       "original": {
