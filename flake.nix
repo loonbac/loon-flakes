@@ -131,6 +131,7 @@
         modules = [
           ./hosts/${hostName}
           ./modules
+          ressy-clips.nixosModules.default
         ] ++ hostModules;
       };
 
