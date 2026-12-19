@@ -18,12 +18,21 @@
 # RESSY_DUMP_CANDIDATES=1 cada candidata parseada guarda su WAV en
 # ~/.cache/ressy-clips/candidates (rotación 100) para diagnosticar
 # aceptaciones/rechazos del wake y las compuertas.
+#
+# Los segmentos de captura van a tmpfs (RuntimeDirectory + TMPDIR): el
+# daemon crea/borra archivos cada 2 s en su temp dir, y dejar ese churn en
+# el SSD SATA del sistema (`/`) alimentaba los picos de I/O al 100 %.
+# La retención en curso es de ~5 min (~50 MB), entra holgado en RAM.
 { ... }:
 
 {
   services.ressy-clips.enable = true;
 
-  systemd.user.services.ressy-clips.serviceConfig.Environment = [
-    "RESSY_DUMP_CANDIDATES=1"
-  ];
+  systemd.user.services.ressy-clips.serviceConfig = {
+    Environment = [
+      "RESSY_DUMP_CANDIDATES=1"
+      "TMPDIR=%t/ressy-tmp"
+    ];
+    RuntimeDirectory = "ressy-tmp";
+  };
 }
