@@ -53,9 +53,16 @@
       url = "github:noctalia-dev/luciole";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    # ressy-clips: clips de pantalla por voz con TUI + daemon, flake propio
+    # (buildGoModule con wrapper que trae wf-recorder/whisper-cpp/ffmpeg).
+    # Canal móvil: `nix flake update ressy-clips` / `rebuild update`.
+    ressy-clips = {
+      url = "github:loonbac/ressy-clips";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
-  outputs = { self, nixpkgs, port, loon-launch, antigravity-nix, nix-flatpak, helium-browser, luciole, oneclient }:
+  outputs = { self, nixpkgs, port, loon-launch, antigravity-nix, nix-flatpak, helium-browser, luciole, oneclient, ressy-clips }:
     let
       system = "x86_64-linux";
       lib = nixpkgs.lib;
@@ -114,6 +121,8 @@
           # PORT llega como paquete ya resuelto: el modulo no debe conocer
           # inputs del flake ni llamar a getFlake, que exigiria --impure.
           port = port.packages.${system}.default;
+          # ressy-clips llega ya empaquetado por su flake (wrapper con deps).
+          ressyClips = ressy-clips.packages.${system}.default;
           # OneClient llega ya empaquetado por el flake de upstream (AppImage
           # nativo); el modulo/host no conoce inputs del flake.
           oneclient = oneclient.packages.${system}.default;

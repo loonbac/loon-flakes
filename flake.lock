@@ -207,6 +207,26 @@
         "type": "github"
       }
     },
+    "ressy-clips": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1797638485,
+        "narHash": "sha256-sIeXwROoyllxFVPLQF5nBadk2Xob3Vd+dEHRq9MxGvI=",
+        "owner": "loonbac",
+        "repo": "ressy-clips",
+        "rev": "256ddb0131a0ce79fdb61abc04025906a7572f52",
+        "type": "github"
+      },
+      "original": {
+        "owner": "loonbac",
+        "repo": "ressy-clips",
+        "type": "github"
+      }
+    },
     "root": {
       "inputs": {
         "antigravity-nix": "antigravity-nix",
@@ -216,7 +236,8 @@
         "nix-flatpak": "nix-flatpak",
         "nixpkgs": "nixpkgs",
         "oneclient": "oneclient",
-        "port": "port"
+        "port": "port",
+        "ressy-clips": "ressy-clips"
       }
     },
     "systems": {
