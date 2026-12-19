@@ -23,5 +23,6 @@
     ./pear-desktop
     ./anydesk
     ./helium
+    ./ressy-clips
   ];
 }
