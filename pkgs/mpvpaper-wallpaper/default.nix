@@ -1,15 +1,19 @@
 # Script "mpvpaper-wallpaper": fondo de pantalla animado con mpvpaper.
 # Detecta cualquier video en ~/Videos/Wallpapers y permite setearlo.
 #
+# Una instancia de mpvpaper por salida cuando niri reporta salidas; si no,
+# cae a una sola instancia ALL (comportamiento original, laptop/sin niri).
+# Los motivos de pausa pueden ser globales o por salida.
+#
 # Uso:
 #   mpvpaper-wallpaper            # reproduce el video seteado (o el único/primero)
 #   mpvpaper-wallpaper set NOMBRE # setea y reproduce un video específico
 #   mpvpaper-wallpaper list       # lista los videos disponibles
-#   mpvpaper-wallpaper pause [MOTIVO] [DUEÑO]  # pausa por IPC conservando el último frame
-#   mpvpaper-wallpaper resume [MOTIVO] # sin motivo retira todos; con motivo, solo ese
-#   mpvpaper-wallpaper reasons    # motivos activos: motivo, antigüedad y dueño
-#   mpvpaper-wallpaper reconcile  # retira motivos huérfanos y ajusta la pausa
-#   mpvpaper-wallpaper status     # muestra playing, paused o stopped
+#   mpvpaper-wallpaper pause [MOTIVO] [DUEÑO] [SALIDA] # pausa por IPC; sin SALIDA es global
+#   mpvpaper-wallpaper resume [MOTIVO] [SALIDA]        # sin motivo retira todos; con motivo y sin SALIDA lo quita de todas las salidas
+#   mpvpaper-wallpaper reasons    # motivos activos: motivo (o salida/motivo), antigüedad y dueño
+#   mpvpaper-wallpaper reconcile  # retira motivos huérfanos y ajusta la pausa por salida
+#   mpvpaper-wallpaper status     # una línea por salida en multi-monitor; si no, playing/paused/stopped
 #   mpvpaper-wallpaper stop       # detiene el fondo animado
 { pkgs, lib, accent-wallpaper }:
 
@@ -53,13 +57,88 @@ let
   #   "mpvpaper". El bracket [b] evita que pkill se mate a sí mismo.
   stop_wallpaper() {
     pkill -f '[b]in/mpvpaper ' 2>/dev/null || true
-    rm -f "$IPC" "$IPC".next-*
+    rm -f "$IPC" "$IPC".next-* "$IPC_DIR"/mpv-*.sock "$IPC_DIR"/mpv-*.sock.next-* 2>/dev/null || true
+  }
+
+  # Descubre salidas de niri. Una por línea; vacío si no hay niri o no hay salidas.
+  discover_outputs() {
+    local json
+    command -v niri >/dev/null 2>&1 || return 0
+    json="$(niri msg -j outputs 2>/dev/null)" || return 0
+    [ -n "$json" ] || return 0
+    printf '%s' "$json" | ${pkgs.python3}/bin/python3 -c '
+import json, sys
+try:
+    data = json.load(sys.stdin)
+except Exception:
+    raise SystemExit(0)
+if isinstance(data, dict):
+    for name in data.keys():
+        if isinstance(name, str) and name:
+            print(name)
+' 2>/dev/null || true
+  }
+
+  _outputs_loaded=0
+  outputs=()
+  load_outputs() {
+    [ "$_outputs_loaded" = 1 ] && return 0
+    _outputs_loaded=1
+    local line
+    while IFS= read -r line; do
+      [ -n "$line" ] && outputs+=("$line")
+    done < <(discover_outputs)
+  }
+
+  is_single_mode() {
+    load_outputs
+    [ "''${#outputs[@]}" -le 1 ]
+  }
+
+  single_output_name() {
+    load_outputs
+    if [ "''${#outputs[@]}" -eq 1 ]; then
+      printf '%s' "''${outputs[0]}"
+    fi
+  }
+
+  single_target() {
+    load_outputs
+    if [ "''${#outputs[@]}" -eq 1 ]; then
+      printf '%s' "''${outputs[0]}"
+    else
+      echo "ALL"
+    fi
+  }
+
+  socket_for_output() {
+    local output=''${1:-}
+    if [ -z "$output" ] || is_single_mode; then
+      echo "$IPC"
+      return
+    fi
+    local safe
+    safe="$(printf '%s' "$output" | tr -c 'A-Za-z0-9._:-' '_')"
+    echo "$IPC_DIR/mpv-$safe.sock"
+  }
+
+  all_ipc_sockets() {
+    load_outputs
+    if is_single_mode; then
+      echo "$IPC"
+      return
+    fi
+    local output
+    for output in "''${outputs[@]}"; do
+      socket_for_output "$output"
+    done
   }
 
   start_wallpaper() {
     local video=$1
     local socket=$2
     local transition=$3
+    local target=''${4:-ALL}
     local transition_graph
     local flags
     ensure_runtime_dir
@@ -75,7 +154,7 @@ let
       transition_graph="format=rgba,split=2[clear][live];[clear]lutrgb=a=0[transparent];[transparent][live]xfade=transition=fade:duration=$FADE_DURATION:offset=0"
       flags="$flags --background=none --vf=lavfi=[$transition_graph]"
     fi
-    setsid "$MPVPAPER" -o "$flags" ALL "$video" >/dev/null 2>&1 &
+    setsid "$MPVPAPER" -o "$flags" "$target" "$video" >/dev/null 2>&1 &
     STARTED_PID=$!
   }
 
@@ -86,14 +165,20 @@ let
       | ${pkgs.socat}/bin/socat -T 1 - "UNIX-CONNECT:$socket" 2>/dev/null
   }
 
-  send_ipc() {
+  send_ipc_quiet_to() {
+    local socket=$1
+    local payload=$2
+    [ -S "$socket" ] || return 0
+    send_ipc_to "$socket" "$payload" >/dev/null || true
+  }
+
+  send_ipc_quiet_all() {
     local payload=$1
-    if [ ! -S "$IPC" ]; then
-      echo "mpvpaper-wallpaper: no hay socket IPC activo" >&2
-      return 0
-    fi
-    # Ausencia/cierre del proceso es inocuo para los perfiles de energía.
-    send_ipc_to "$IPC" "$payload" || true
+    local socket
+    while IFS= read -r socket; do
+      [ -n "$socket" ] || continue
+      send_ipc_quiet_to "$socket" "$payload"
+    done < <(all_ipc_sockets)
   }
 
   # El motivo se convierte en nombre de archivo y el dueño en token de
@@ -109,22 +194,59 @@ let
 
   validate_pause_reason() { validate_token "$1" "motivo de pausa"; }
   validate_owner() { validate_token "$1" "dueño de pausa"; }
+  validate_output() { validate_token "$1" "salida"; }
 
-  query_paused() {
+  marker_file() {
+    local reason=$1
+    local output=''${2:-}
+    if [ -z "$output" ]; then
+      echo "$PAUSE_DIR/$reason"
+    else
+      echo "$PAUSE_DIR/$output--$reason"
+    fi
+  }
+
+  query_paused_socket() {
+    local socket=$1
     local response
-    [ -S "$IPC" ] || return 1
-    response="$(send_ipc_to "$IPC" '{"command":["get_property","pause"]}' || true)"
+    [ -S "$socket" ] || return 1
+    response="$(send_ipc_to "$socket" '{"command":["get_property","pause"]}' || true)"
     case "$response" in
       *'"data":true'*) return 0 ;;
       *) return 1 ;;
     esac
   }
 
-  has_pause_reasons() {
+  has_any_pause_reasons() {
     local marker
     [ -d "$PAUSE_DIR" ] || return 1
     for marker in "$PAUSE_DIR"/*; do
       [ -f "$marker" ] && return 0
+    done
+    return 1
+  }
+
+  has_pause_reasons_for_output() {
+    local output=''${1:-}
+    local marker name
+    [ -d "$PAUSE_DIR" ] || return 1
+    for marker in "$PAUSE_DIR"/*; do
+      [ -f "$marker" ] || continue
+      name="''${marker##*/}"
+      case "$name" in
+        *--*)
+          # En modo simple una sola instancia cubre todo: cualquier motivo
+          # por salida también la pausa.
+          if is_single_mode; then
+            return 0
+          fi
+          [ "''${name%%--*}" = "$output" ] && return 0
+          ;;
+        *)
+          # Marcador global: aplica a todas las salidas.
+          return 0
+          ;;
+      esac
     done
     return 1
   }
@@ -135,11 +257,14 @@ let
   write_marker() {
     local reason=$1
     local owner=$2
+    local output=''${3:-}
+    local file
     mkdir -p "$PAUSE_DIR"
+    file="$(marker_file "$reason" "$output")"
     {
       echo "epoch=$(date +%s)"
       echo "origin=$owner"
-    } > "$PAUSE_DIR/$reason"
+    } > "$file"
   }
 
   marker_field() {
@@ -177,7 +302,7 @@ let
   # Los motivos 'cli' los retira una persona con 'resume', nunca el script.
   # Los avisos van a stderr para no ensuciar la salida de 'status'.
   prune_orphans() {
-    local marker reason origin
+    local marker name origin
     [ -d "$PAUSE_DIR" ] || return 0
     for marker in "$PAUSE_DIR"/*; do
       [ -f "$marker" ] || continue
@@ -186,74 +311,144 @@ let
         pid:*) pid_alive "$origin" && continue ;;
         *) continue ;;
       esac
-      reason="''${marker##*/}"
+      name="''${marker##*/}"
       rm -f "$marker"
       PRUNED=1
-      echo "mpvpaper-wallpaper: retirado $reason (dueño $origin ya no existe)" >&2
+      # Registrar qué salida quedó afectada para que reconcile solo reanude ahí.
+      case "$name" in
+        *--*) PRUNED_OUTPUTS="''${PRUNED_OUTPUTS:-} ''${name%%--*} " ;;
+        *) PRUNED_GLOBAL=1 ;;
+      esac
+      echo "mpvpaper-wallpaper: retirado $name (dueño $origin ya no existe)" >&2
     done
   }
 
-  send_ipc_quiet() {
-    [ -S "$IPC" ] || return 0
-    send_ipc_to "$IPC" "$1" >/dev/null || true
+  preserve_manual_for_output() {
+    local output=''${1:-}
+    local sock
+    sock="$(socket_for_output "$output")"
+    if ! has_pause_reasons_for_output "$output" && query_paused_socket "$sock"; then
+      if is_single_mode; then
+        # En modo simple el marcador global conserva la semántica histórica.
+        write_marker manual cli ""
+      else
+        write_marker manual cli "$output"
+      fi
+    fi
   }
 
-  # Deja la reproducción acorde a los motivos que sobreviven. Nunca reanuda
-  # por su cuenta: solo cuando esta llamada retiró el último motivo, porque esa
-  # pausa la puso un actor que ya no existe. Una pausa hecha directamente en el
-  # socket IPC de mpv, sin marcador, es estado válido del usuario y se respeta.
-  reconcile() {
-    PRUNED=0
-    prune_orphans
-    if has_pause_reasons; then
-      send_ipc_quiet '{"command":["set_property","pause",true]}'
-    elif [ "$PRUNED" = 1 ]; then
-      send_ipc_quiet '{"command":["set_property","pause",false]}'
+  preserve_manual_for_pause() {
+    local output=''${1:-}
+    if [ -n "$output" ]; then
+      preserve_manual_for_output "$output"
+      return
     fi
+    load_outputs
+    if is_single_mode; then
+      preserve_manual_for_output "$(single_output_name)"
+      return
+    fi
+    local out
+    for out in "''${outputs[@]}"; do
+      preserve_manual_for_output "$out"
+    done
   }
 
   pause_for() {
     local reason=$1
     local owner=''${2:-cli}
+    local output=''${3:-}
     validate_pause_reason "$reason"
     validate_owner "$owner"
+    [ -z "$output" ] || validate_output "$output"
     ensure_runtime_dir
     mkdir -p "$PAUSE_DIR"
 
     # Si otro componente pausó directamente una instancia iniciada con una
-    # versión anterior del script, preservar esa pausa como manual antes de
-    # adquirir nuestro motivo propio.
-    if [ "$reason" != manual ] && ! has_pause_reasons && query_paused; then
-      write_marker manual cli
+    # versión anterior del script, preservar esa pausa como manual solo en la
+    # instancia afectada.
+    if [ "$reason" != manual ]; then
+      preserve_manual_for_pause "$output"
     fi
 
-    write_marker "$reason" "$owner"
-    send_ipc '{"command":["set_property","pause",true]}' >/dev/null
+    write_marker "$reason" "$owner" "$output"
+    if [ -n "$output" ]; then
+      send_ipc_quiet_to "$(socket_for_output "$output")" '{"command":["set_property","pause",true]}'
+    else
+      send_ipc_quiet_all '{"command":["set_property","pause",true]}'
+    fi
+  }
+
+  reconcile_instances_unpause() {
+    load_outputs
+    if is_single_mode; then
+      if ! has_pause_reasons_for_output "$(single_output_name)"; then
+        send_ipc_quiet_to "$IPC" '{"command":["set_property","pause",false]}'
+      fi
+      return 0
+    fi
+    local output
+    for output in "''${outputs[@]}"; do
+      if ! has_pause_reasons_for_output "$output"; then
+        send_ipc_quiet_to "$(socket_for_output "$output")" '{"command":["set_property","pause",false]}'
+      fi
+    done
   }
 
   resume_for() {
     local reason=$1
-    local marker="$PAUSE_DIR/$reason"
+    local output=''${2:-}
+    local marker
     validate_pause_reason "$reason"
+    [ -z "$output" ] || validate_output "$output"
 
-    # No tocar el estado de reproducción si este actor nunca adquirió la
-    # pausa. Así un watcher recién iniciado no deshace una pausa ajena.
-    [ -f "$marker" ] || return 0
-    rm -f "$marker"
-    if ! has_pause_reasons; then
-      send_ipc '{"command":["set_property","pause",false]}' >/dev/null
+    if [ -n "$output" ]; then
+      marker="$(marker_file "$reason" "$output")"
+      # No tocar el estado de reproducción si este actor nunca adquirió la
+      # pausa. Así un watcher recién iniciado no deshace una pausa ajena.
+      [ -f "$marker" ] || return 0
+      rm -f "$marker"
+      if ! has_pause_reasons_for_output "$output"; then
+        send_ipc_quiet_to "$(socket_for_output "$output")" '{"command":["set_property","pause",false]}'
+      fi
+      return 0
     fi
+
+    # Sin salida: retira ese motivo de todos lados (global y por salida).
+    local found=0
+    marker="$PAUSE_DIR/$reason"
+    if [ -f "$marker" ]; then
+      rm -f "$marker"
+      found=1
+    fi
+    local m
+    if [ -d "$PAUSE_DIR" ]; then
+      for m in "$PAUSE_DIR"/*--"$reason"; do
+        [ -f "$m" ] || continue
+        rm -f "$m"
+        found=1
+      done
+    fi
+    [ "$found" = 1 ] || return 0
+
+    # Recalcular cada instancia: solo reanuda las que ya no tienen motivos.
+    reconcile_instances_unpause
   }
 
-  # Motivos activos: motivo, antigüedad y dueño, separados por tabuladores.
-  # Sin la antigüedad un 'manual' de hace días se ve igual que una ventana opaca
-  # tapando el fondo ahora mismo. No muta nada: solo 'reconcile' retira.
+  # Motivos activos: motivo (o salida/motivo), antigüedad y dueño, separados
+  # por tabuladores. Sin la antigüedad un 'manual' de hace días se ve igual que
+  # una ventana opaca tapando el fondo ahora mismo. No muta nada: solo
+  # 'reconcile' retira.
   list_reasons() {
-    local marker reason origin epoch age
+    local marker name origin epoch age display
     [ -d "$PAUSE_DIR" ] || return 0
     for marker in "$PAUSE_DIR"/*; do
       [ -f "$marker" ] || continue
-      reason="''${marker##*/}"
+      name="''${marker##*/}"
+      case "$name" in
+        *--*) display="''${name%%--*}/''${name#*--}" ;;
+        *)    display="$name" ;;
+      esac
       origin="$(marker_field "$marker" origin)"
       epoch="$(marker_field "$marker" epoch)"
       [ -n "$origin" ] || origin=desconocido
@@ -264,7 +459,7 @@ let
       case "$origin" in
         pid:*) pid_alive "$origin" || origin="$origin (huérfano)" ;;
       esac
-      echo "$reason	$age	$origin"
+      printf '%s\t%s\t%s\n' "$display" "$age" "$origin"
     done
   }
 
@@ -279,13 +474,45 @@ let
         rm -f "$marker"
       done
     fi
-    send_ipc '{"command":["set_property","pause",false]}' >/dev/null
+    send_ipc_quiet_all '{"command":["set_property","pause",false]}'
   }
 
-  apply_pause_reasons() {
-    local socket=$1
+  # Deja la reproducción acorde a los motivos que sobreviven. Nunca reanuda
+  # por su cuenta: solo cuando esta llamada retiró el último motivo (o un
+  # motivo global) que afectaba a esa instancia. Una pausa hecha directamente
+  # en el socket IPC de mpv, sin marcador, es estado válido del usuario.
+  reconcile() {
+    PRUNED=0
+    PRUNED_GLOBAL=0
+    PRUNED_OUTPUTS=""
     prune_orphans
-    if has_pause_reasons; then
+    load_outputs
+    if is_single_mode; then
+      if has_pause_reasons_for_output "$(single_output_name)"; then
+        send_ipc_quiet_to "$IPC" '{"command":["set_property","pause",true]}'
+      elif [ "$PRUNED" = 1 ]; then
+        send_ipc_quiet_to "$IPC" '{"command":["set_property","pause",false]}'
+      fi
+      return 0
+    fi
+    local output
+    for output in "''${outputs[@]}"; do
+      if has_pause_reasons_for_output "$output"; then
+        send_ipc_quiet_to "$(socket_for_output "$output")" '{"command":["set_property","pause",true]}'
+      elif [ "$PRUNED_GLOBAL" = 1 ]; then
+        send_ipc_quiet_to "$(socket_for_output "$output")" '{"command":["set_property","pause",false]}'
+      else
+        case "$PRUNED_OUTPUTS" in
+          *" $output "*) send_ipc_quiet_to "$(socket_for_output "$output")" '{"command":["set_property","pause",false]}' ;;
+        esac
+      fi
+    done
+  }
+
+  apply_pause_reasons_for() {
+    local socket=$1
+    local output=''${2:-}
+    if has_pause_reasons_for_output "$output"; then
       send_ipc_to "$socket" '{"command":["set_property","pause",true]}' >/dev/null || true
     fi
   }
@@ -328,6 +555,19 @@ let
     done
   }
 
+  old_pids_for_socket() {
+    local socket=$1
+    ${pkgs.procps}/bin/ps -eo pid= -o args= 2>/dev/null \
+      | while IFS= read -r line; do
+          case "$line" in
+            *"bin/mpvpaper "*"--input-ipc-server=$socket"*)
+              set -- $line
+              printf '%s\n' "$1"
+              ;;
+          esac
+        done
+  }
+
   prepare_accent() {
     local video=$1
     # Publicar la paleta antes de crear la superficie que hará el fade. En
@@ -341,32 +581,112 @@ let
     return 1
   }
 
-  transition_wallpaper() {
+  transition_all_outputs() {
     local video=$1
-    local next_ipc="$IPC.next.$$"
-    local old_pids
+    load_outputs
+    PRUNED=0; PRUNED_GLOBAL=0; PRUNED_OUTPUTS=""
+    prune_orphans
 
-    old_pids="$(${pkgs.procps}/bin/pgrep -f '[b]in/mpvpaper ' || true)"
-    start_wallpaper "$video" "$next_ipc" fade
+    local -a _t_outputs=() _t_sockets=() _t_targets=() _t_nexts=() _t_olds=() _t_pids=()
 
-    # No se toca el wallpaper anterior hasta tener el primer frame nuevo.
-    if ! wait_for_video "$next_ipc"; then
-      kill "$STARTED_PID" 2>/dev/null || true
-      rm -f "$next_ipc"
-      echo "mpvpaper-wallpaper: el wallpaper nuevo no llegó a cargar" >&2
+    if is_single_mode; then
+      _t_outputs=("$(single_output_name)")
+      _t_sockets=("$IPC")
+      _t_targets=("$(single_target)")
+    else
+      local o
+      for o in "''${outputs[@]}"; do
+        _t_outputs+=("$o")
+        _t_sockets+=("$(socket_for_output "$o")")
+        _t_targets+=("$o")
+      done
+    fi
+
+    local i socket target next_ipc old_pids
+    for i in "''${!_t_outputs[@]}"; do
+      socket="''${_t_sockets[$i]}"
+      target="''${_t_targets[$i]}"
+      next_ipc="$socket.next.$$.$i"
+      old_pids="$(old_pids_for_socket "$socket")"
+      start_wallpaper "$video" "$next_ipc" fade "$target"
+      _t_nexts+=("$next_ipc")
+      _t_olds+=("$old_pids")
+      _t_pids+=("$STARTED_PID")
+    done
+
+    local failed=0
+    for i in "''${!_t_outputs[@]}"; do
+      if ! wait_for_video "''${_t_nexts[$i]}"; then
+        kill "''${_t_pids[$i]}" 2>/dev/null || true
+        rm -f "''${_t_nexts[$i]}"
+        echo "mpvpaper-wallpaper: el wallpaper nuevo no llegó a cargar (''${_t_targets[$i]})" >&2
+        failed=1
+      fi
+    done
+
+    if [ "$failed" = 1 ]; then
+      # Limpiar los que sí cargaron: conservar las instancias viejas.
+      for i in "''${!_t_outputs[@]}"; do
+        if [ -S "''${_t_nexts[$i]}" ]; then
+          kill "''${_t_pids[$i]}" 2>/dev/null || true
+          rm -f "''${_t_nexts[$i]}"
+        fi
+      done
       return 1
     fi
 
     # El tiempo del filtro comienza con el primer frame decodificado.
     sleep "$FADE_DURATION"
-    [ -z "$old_pids" ] || stop_pids $old_pids
 
-    # Conserva la ruta IPC pública usada por pause/resume/status y elimina el
-    # filtro temporal una vez que el video nuevo ya cubre al anterior.
-    rm -f "$IPC"
-    mv "$next_ipc" "$IPC"
-    send_ipc_to "$IPC" '{"command":["set_property","vf",""]}' >/dev/null || true
-    apply_pause_reasons "$IPC"
+    for i in "''${!_t_outputs[@]}"; do
+      [ -z "''${_t_olds[$i]}" ] || stop_pids ''${_t_olds[$i]}
+      rm -f "''${_t_sockets[$i]}"
+      mv "''${_t_nexts[$i]}" "''${_t_sockets[$i]}"
+      send_ipc_to "''${_t_sockets[$i]}" '{"command":["set_property","vf",""]}' >/dev/null || true
+      apply_pause_reasons_for "''${_t_sockets[$i]}" "''${_t_outputs[$i]}"
+    done
+  }
+
+  start_all_outputs() {
+    local video=$1
+    load_outputs
+    PRUNED=0; PRUNED_GLOBAL=0; PRUNED_OUTPUTS=""
+    prune_orphans
+
+    if is_single_mode; then
+      start_wallpaper "$video" "$IPC" none "$(single_target)"
+      if wait_for_video "$IPC"; then
+        apply_pause_reasons_for "$IPC" "$(single_output_name)"
+      fi
+      return 0
+    fi
+
+    local output sock
+    for output in "''${outputs[@]}"; do
+      start_wallpaper "$video" "$(socket_for_output "$output")" none "$output"
+    done
+    # Esperar y aplicar motivos por instancia.
+    for output in "''${outputs[@]}"; do
+      sock="$(socket_for_output "$output")"
+      if wait_for_video "$sock"; then
+        apply_pause_reasons_for "$sock" "$output"
+      fi
+    done
+  }
+
+  status_one() {
+    local socket=$1
+    if [ ! -S "$socket" ]; then
+      echo stopped
+    else
+      local response
+      response="$(send_ipc_to "$socket" '{"command":["get_property","pause"]}' || true)"
+      case "$response" in
+        *'"data":true'*) echo paused ;;
+        *'"data":false'*) echo playing ;;
+        *) echo unavailable ;;
+      esac
+    fi
   }
 
   list_videos() {
@@ -380,12 +700,12 @@ let
       exit 0
       ;;
     pause)
-      pause_for "''${2:-manual}" "''${3:-cli}"
+      pause_for "''${2:-manual}" "''${3:-cli}" "''${4:-}"
       exit 0
       ;;
     resume)
       if [ -n "''${2:-}" ]; then
-        resume_for "$2"
+        resume_for "$2" "''${3:-}"
       else
         resume_all
       fi
@@ -400,15 +720,13 @@ let
       exit 0
       ;;
     status)
-      if [ ! -S "$IPC" ]; then
-        echo stopped
+      load_outputs
+      if is_single_mode; then
+        status_one "$IPC"
       else
-        RESPONSE="$(send_ipc '{"command":["get_property","pause"]}')"
-        case "$RESPONSE" in
-          *'"data":true'*) echo paused ;;
-          *'"data":false'*) echo playing ;;
-          *) echo unavailable ;;
-        esac
+        for output in "''${outputs[@]}"; do
+          printf '%s\t%s\n' "$output" "$(status_one "$(socket_for_output "$output")")"
+        done
       fi
       exit 0
       ;;
@@ -441,7 +759,7 @@ let
       fi
       ensure_state_dir
       prepare_accent "$VIDEO" || true
-      if transition_wallpaper "$VIDEO"; then
+      if transition_all_outputs "$VIDEO"; then
         echo "$NAME" > "$STATE"
       else
         # Si el video nuevo no carga, conservar tanto el state como los colores
@@ -473,10 +791,7 @@ let
       prepare_accent "$VIDEO" || true
       stop_wallpaper
       # Desacoplado del shell padre: sobrevive a la sesión que lo lanzó.
-      start_wallpaper "$VIDEO" "$IPC" none
-      if wait_for_video "$IPC"; then
-        apply_pause_reasons "$IPC"
-      fi
+      start_all_outputs "$VIDEO"
       ;;
   esac
   '';
