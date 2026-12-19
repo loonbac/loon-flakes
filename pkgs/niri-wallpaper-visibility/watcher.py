@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Pausa mpvpaper cuando una ventana opaca cubre todas las salidas visibles."""
+"""Pausa mpvpaper cuando una ventana opaca cubre una salida visible.
+
+El wallpaper corre como una instancia por salida: solo se pausa la salida
+cuya ventana activa es opaca; las demás siguen animando.
+"""
 
 from __future__ import annotations
 
@@ -23,28 +27,34 @@ class VisibilityState:
         self.workspaces: dict[int, dict[str, Any]] = {}
         self.windows: dict[int, dict[str, Any]] = {}
 
-    def opaque_window_visible(self) -> bool:
-        """True solo si toda salida visible tiene una ventana opaca activa.
+    def opaque_outputs(self) -> dict[str, bool]:
+        """Estado de opacidad por salida activa.
 
-        Cada salida muestra el fondo tras su workspace activo: si alguna lo
-        deja ver (workspace vacío o app transparente), la animación sigue
-        en esa salida aunque otra esté tapada. mpvpaper es un solo proceso
-        para todas las salidas, así que pausar por una sola pantalla
-        congelaba también las que sí mostraban el fondo.
+        Una salida está opaca cuando su workspace activo tiene una ventana
+        activa opaca (o sin descripción, por conservadurismo). Un workspace
+        vacío (sin ventana activa) NO es opaco. Las salidas sin workspace
+        activo no se reportan.
         """
-        active = [ws for ws in self.workspaces.values() if ws.get("is_active")]
-        if not active:
-            return False
-        for workspace in active:
+        result: dict[str, bool] = {}
+        for workspace in self.workspaces.values():
+            if not workspace.get("is_active"):
+                continue
+            output = workspace.get("output")
+            if not isinstance(output, str) or not output:
+                continue
             window_id = workspace.get("active_window_id")
             if window_id is None:
-                return False
+                # Workspace vacío: deja ver el fondo.
+                result[output] = False
+                continue
             window = self.windows.get(window_id)
             # Durante actualizaciones no atómicas, esta salida cuenta como
             # opaca de forma conservadora hasta que llegue la descripción.
-            if window is not None and window.get("app_id") in TRANSPARENT_APP_IDS:
-                return False
-        return True
+            if window is None:
+                result[output] = True
+                continue
+            result[output] = window.get("app_id") not in TRANSPARENT_APP_IDS
+        return result
 
     def update(self, event: dict[str, Any]) -> bool:
         """Aplica un evento; devuelve True si puede cambiar la visibilidad."""
@@ -101,7 +111,7 @@ class VisibilityState:
         }
 
 
-def set_wallpaper_paused(paused: bool) -> None:
+def set_wallpaper_paused(paused: bool, output: str) -> None:
     args = ["mpvpaper-wallpaper", "pause" if paused else "resume", PAUSE_REASON]
     if paused:
         # El watcher es dueño de su motivo. Si muere sin retirarlo (crash, OOM,
@@ -109,6 +119,9 @@ def set_wallpaper_paused(paused: bool) -> None:
         # reconcile descarta el motivo en vez de dejar el fondo pausado para
         # siempre. 'resume' no necesita dueño: retira por nombre.
         args.append(f"pid:{os.getpid()}")
+        args.append(output)
+    else:
+        args.append(output)
     subprocess.run(args, check=False, stdout=subprocess.DEVNULL)
 
 
@@ -128,7 +141,7 @@ def main() -> int:
     )
 
     state = VisibilityState()
-    applied: bool | None = None
+    applied: dict[str, bool] = {}
     process = subprocess.Popen(
         ["niri", "msg", "-j", "event-stream"],
         stdout=subprocess.PIPE,
@@ -145,11 +158,18 @@ def main() -> int:
                 continue
             if not state.update(event):
                 continue
-            desired = state.opaque_window_visible()
-            if desired == applied:
-                continue
-            set_wallpaper_paused(desired)
-            applied = desired
+            desired = state.opaque_outputs()
+            # Salidas que ya no están activas: reanudar si antes estaban pausadas.
+            for output in list(applied.keys()):
+                if output not in desired:
+                    if applied[output]:
+                        set_wallpaper_paused(False, output)
+                    del applied[output]
+            for output, opaque in desired.items():
+                if applied.get(output) == opaque:
+                    continue
+                set_wallpaper_paused(opaque, output)
+                applied[output] = opaque
     finally:
         # El motivo se conserva si niri corta el stream; systemd reiniciará el
         # watcher y reconciliará el estado completo recibido al reconectar.

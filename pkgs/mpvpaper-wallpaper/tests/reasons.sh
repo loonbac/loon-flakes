@@ -195,8 +195,142 @@ check "resume MOTIVO retira solo el suyo" "manual" "$("$script" reasons | cut -f
 "$script" resume >/dev/null 2>&1
 check "resume sin motivo retira todos" "" "$("$script" reasons)"
 
-"$script" pause 'mal motivo' >/dev/null 2>&1
-check "motivo inválido falla con exit 1" "1" "$?"
+"$script" pause 'mal motivo' >/dev/null 2>&1 && bad=0 || bad=1
+check "motivo inválido falla con exit 1" "1" "$bad"
+
+# ---------------------------------------------------------------------------
+# Multi-salida: una instancia por salida, motivos globales y por salida.
+# ---------------------------------------------------------------------------
+multi_bin="$sandbox/bin-multi"
+mkdir -p "$multi_bin"
+printf '#!%s\n' "$(command -v bash)" > "$multi_bin/niri"
+cat >> "$multi_bin/niri" <<'NIRI'
+if [ "${1:-}" = "msg" ] && [ "${2:-}" = "-j" ] && [ "${3:-}" = "outputs" ]; then
+  cat <<'JSON'
+{"DP-2": {"name": "DP-2"}, "HDMI-A-2": {"name": "HDMI-A-2"}}
+JSON
+  exit 0
+fi
+exit 1
+NIRI
+chmod +x "$multi_bin/niri"
+
+mscript() {
+  PATH="$multi_bin:$PATH" "$script" "$@"
+}
+
+ipc_dp="$XDG_RUNTIME_DIR/mpvpaper-wallpaper/mpv-DP-2.sock"
+ipc_hdmi="$XDG_RUNTIME_DIR/mpvpaper-wallpaper/mpv-HDMI-A-2.sock"
+log_dp="$sandbox/ipc-dp.log"
+log_hdmi="$sandbox/ipc-hdmi.log"
+
+run_with_multi_ipc() { # comando...
+  : > "$log_dp"
+  : > "$log_hdmi"
+  rm -f "$ipc_dp" "$ipc_hdmi"
+  timeout 10 python3 "$ipc_server" "$ipc_dp" "$log_dp" >/dev/null 2>"$sandbox/ipc-dp.err" &
+  local pid_dp=$!
+  timeout 10 python3 "$ipc_server" "$ipc_hdmi" "$log_hdmi" >/dev/null 2>"$sandbox/ipc-hdmi.err" &
+  local pid_hdmi=$!
+  local attempt
+  for attempt in $(seq 1 50); do
+    [ -S "$ipc_dp" ] && [ -S "$ipc_hdmi" ] && break
+    sleep 0.1
+  done
+  if [ ! -S "$ipc_dp" ] || [ ! -S "$ipc_hdmi" ]; then
+    printf 'FALLA los servidores IPC multi no llegaron a escuchar\n' >&2
+    failures=$((failures + 1))
+  fi
+  PATH="$multi_bin:$PATH" "$@" >/dev/null 2>&1
+  sleep 0.5
+  kill "$pid_dp" "$pid_hdmi" 2>/dev/null || true
+  wait "$pid_dp" "$pid_hdmi" 2>/dev/null || true
+}
+
+rm -f "$pause_dir"/*
+
+# M1: pausa por salida solo afecta a esa salida.
+run_with_multi_ipc "$script" pause opaque-window "pid:$$" DP-2
+check_contains "M1 pausa por salida afecta su socket" '"pause",true' "$(cat "$log_dp")"
+check "M1 pausa por salida no toca la otra" "" "$(grep 'set_property' "$log_hdmi" || true)"
+check "M1 marcador por salida usa separador doble guion" "DP-2--opaque-window" \
+  "$(ls "$pause_dir" 2>/dev/null | grep -x 'DP-2--opaque-window' || true)"
+
+# M2: pausa global pausa todas las salidas.
+rm -f "$pause_dir"/*
+run_with_multi_ipc "$script" pause power-profile
+check_contains "M2 pausa global afecta DP-2" '"pause",true' "$(cat "$log_dp")"
+check_contains "M2 pausa global afecta HDMI-A-2" '"pause",true' "$(cat "$log_hdmi")"
+
+# M3: resume por salida deja las otras pausadas.
+rm -f "$pause_dir"/*
+mscript pause opaque-window "pid:$$" DP-2 >/dev/null 2>&1
+mscript pause opaque-window "pid:$$" HDMI-A-2 >/dev/null 2>&1
+run_with_multi_ipc "$script" resume opaque-window DP-2
+check_contains "M3 resume por salida reanuda esa" '"pause",false' "$(cat "$log_dp")"
+check "M3 resume por salida deja la otra pausada" "" "$(grep 'set_property' "$log_hdmi" || true)"
+check "M3 la otra salida conserva su marcador" "HDMI-A-2--opaque-window" \
+  "$(ls "$pause_dir" 2>/dev/null | grep -x 'HDMI-A-2--opaque-window' || true)"
+
+# M4: resume por motivo sin salida lo limpia en todos lados.
+rm -f "$pause_dir"/*
+mscript pause opaque-window "pid:$$" DP-2 >/dev/null 2>&1
+mscript pause opaque-window "pid:$$" HDMI-A-2 >/dev/null 2>&1
+run_with_multi_ipc "$script" resume opaque-window
+check_contains "M4 resume sin salida reanuda DP-2" '"pause",false' "$(cat "$log_dp")"
+check_contains "M4 resume sin salida reanuda HDMI-A-2" '"pause",false' "$(cat "$log_hdmi")"
+check "M4 resume sin salida borra todos los marcadores del motivo" "" \
+  "$(ls "$pause_dir" 2>/dev/null | grep 'opaque-window' || true)"
+
+# M5: prune de huérfanos funciona para marcadores por salida.
+rm -f "$pause_dir"/*
+mscript pause opaque-window pid:999999 DP-2 >/dev/null 2>&1
+check "M5 marcador por salida existe" "DP-2--opaque-window" \
+  "$(ls "$pause_dir" 2>/dev/null | grep -x 'DP-2--opaque-window' || true)"
+mscript reconcile >/dev/null 2>&1
+check "M5 prune retira marcador por salida huérfano" "" \
+  "$(ls "$pause_dir" 2>/dev/null | grep -x 'DP-2--opaque-window' || true)"
+
+# M6: reconcile no reanuda una salida sin motivo propio cuando la poda fue en otra.
+rm -f "$pause_dir"/*
+mscript pause opaque-window pid:999998 DP-2 >/dev/null 2>&1
+run_with_multi_ipc "$script" reconcile
+check_contains "M6 reconcile reanuda la salida podada" '"pause",false' "$(cat "$log_dp")"
+check "M6 reconcile no reanuda salida sin marcador propio" "" \
+  "$(grep 'set_property' "$log_hdmi" || true)"
+
+# M7: status multi-salida muestra una línea por salida.
+rm -f "$pause_dir"/*
+: > "$log_dp"
+: > "$log_hdmi"
+rm -f "$ipc_dp" "$ipc_hdmi"
+timeout 10 python3 "$ipc_server" "$ipc_dp" "$log_dp" >/dev/null 2>"$sandbox/ipc-dp.err" &
+pid_dp=$!
+timeout 10 python3 "$ipc_server" "$ipc_hdmi" "$log_hdmi" >/dev/null 2>"$sandbox/ipc-hdmi.err" &
+pid_hdmi=$!
+for attempt in $(seq 1 50); do
+  [ -S "$ipc_dp" ] && [ -S "$ipc_hdmi" ] && break
+  sleep 0.1
+done
+multi_status="$(mscript status 2>/dev/null)"
+kill "$pid_dp" "$pid_hdmi" 2>/dev/null || true
+wait "$pid_dp" "$pid_hdmi" 2>/dev/null || true
+check_contains "M7 status muestra DP-2" "DP-2" "$multi_status"
+check_contains "M7 status muestra HDMI-A-2" "HDMI-A-2" "$multi_status"
+check "M7 status multi tiene una línea por salida" "2" "$(printf '%s\n' "$multi_status" | wc -l | tr -d ' ')"
+check "M7 status multi usa tabulador" "2" "$(printf '%s\n' "$multi_status" | grep -c "$(printf '\t')" || true)"
+
+# M8: reasons muestra salida/motivo para marcadores por salida.
+rm -f "$pause_dir"/*
+mscript pause opaque-window "pid:$$" DP-2 >/dev/null 2>&1
+check_contains "M8 reasons muestra salida/motivo" "DP-2/opaque-window" "$(mscript reasons)"
+
+# M9: resume sin motivo borra globales y por salida.
+rm -f "$pause_dir"/*
+mscript pause manual >/dev/null 2>&1
+mscript pause opaque-window "pid:$$" DP-2 >/dev/null 2>&1
+mscript resume >/dev/null 2>&1
+check "M9 resume sin motivo borra globales y por salida" "" "$(mscript reasons)"
 
 if [ "$failures" -ne 0 ]; then
   printf '\n%d comprobación(es) fallaron\n' "$failures" >&2
