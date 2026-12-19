@@ -21,7 +21,7 @@ exactos y las trampas aprendidas en el camino.
 
 ## Contexto general
 
-- **Máquinas** (NixOS 26.05; dos hosts en `flake.nix` → `nixosConfigurations`):
+- **Máquinas** (NixOS 26.11; dos hosts en `flake.nix` → `nixosConfigurations`):
   - `loon-laptop` (Dell, `loon-laptop`) — portátil Intel, el único con `power.nix`.
   - `nixos-pc` (ASRock B550/Ryzen 7 5700X/NVIDIA, `nixos-pc`) — escritorio
     y máquina principal.
@@ -70,7 +70,7 @@ exactos y las trampas aprendidas en el camino.
 │   ├── loon-laptop/           # Dell: default.nix, platform.nix (Intel), power.nix (AC/batería),
 │   │                          #   extras-disk.nix (disco Proyectos sda1) y
 │   │                          #   hardware-configuration.nix (autogenerado, NO tocar)
-│   └── nixos-pc/              # PC: default.nix, platform.nix (NVIDIA/lanzaboote), hardware...
+│   └── nixos-pc/              # PC: default.nix, platform.nix (NVIDIA), hardware...
 │                              #   y por capacidad: games-disk, projects-disk, gaming,
 │                              #   streaming, sunshine, cloudflared, cross-toolchain (*.nix)
 └── modules/                   # módulos compartidos por ambos hosts
