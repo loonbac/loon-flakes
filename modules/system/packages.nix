@@ -1,7 +1,7 @@
 # Módulo "system/packages": catálogo de paquetes instalados a nivel de sistema
 # y los runtimes de desarrollo que consumen. No define configuración del
 # sistema: solo qué software global está disponible.
-{ lib, pkgs, helium-browser, antigravity-cli, antigravity-ide, port, loonLaunch, ... }:
+{ lib, pkgs, helium-browser, antigravity-cli, antigravity-ide, port, loonLaunch, ressyClips, ... }:
 let
   accentWallpaper = pkgs.callPackage ../../pkgs/accent-wallpaper { };
 
@@ -114,6 +114,7 @@ in
     # PORT: terminal con GPUI y sistema de plugins. Llega ya resuelto desde
     # `specialArgs`, como el resto de paquetes externos del flake.
     port
+    ressyClips         # clips de pantalla por voz (TUI + daemon); wrapper con wf-recorder/whisper-cpp/ffmpeg
     nodejs
     pnpm
     bubblewrap         # sandbox Linux usado por Codex (`bwrap` en PATH)
