@@ -67,22 +67,46 @@ in
       };
     };
 
+    # Respaldo, no el mecanismo principal (ese es el path unit de abajo): si una
+    # entrada cambia sin disparar el path (p. ej. appends a un archivo de sesión
+    # existente), el panel igual se actualiza en la hora. Las edades relativas y
+    # la bandera de vivo ya no dependen de este temporizador: las calcula el JS
+    # de la propia página contra su reloj, así que entre corridas el panel sigue
+    # latiendo sin que el generador corra. Antes el respaldo era cada 60 s y
+    # quemaba ~1,6 s de CPU por corrida, todo el día, para sostener ese reloj.
     systemd.timers.newtab-dashboard = {
-      description = "Refresca el panel de nueva pestaña";
+      description = "Respaldo horario del panel de nueva pestaña";
       wantedBy = [ "timers.target" ];
       timerConfig = {
         OnBootSec = "1min";
-        # Una corrida tarda varios segundos y pide ~150 MB: relee completos los archivos
-        # de sesión de Pi que están creciendo, y el árbol de sesiones ronda los 2,4 GB.
-        # Con cuatro segundos el servicio se solapaba consigo mismo de forma continua
-        # (arrancaba antes de que terminara la corrida anterior), quemaba cerca de un
-        # núcleo entero de forma permanente y mantenía la presión de memoria alta. Un
-        # minuto deja el panel usable sin que el refresco sea un consumidor de fondo.
-        OnUnitActiveSec = "60s";
-        # Sin esto systemd puede retrasar el disparo para agruparlo con otros timers, y
-        # el intervalo real se estira sin que se note en la definición.
-        AccuracySec = "1s";
+        OnCalendar = "hourly";
+        AccuracySec = "1min";
         Unit = "newtab-dashboard.service";
+      };
+    };
+
+    # El generador corre cuando cambian sus entradas de verdad: archivos del
+    # router (JSONL de recibos/observaciones/cuota, control, catálogo),
+    # perfiles de agentes, cuentas, el directorio de sesiones (archivos nuevos)
+    # y la paleta del escritorio. Los appends a sesiones existentes no disparan
+    # inotify sobre el directorio; los recoge el respaldo horario de arriba.
+    systemd.paths.newtab-dashboard = {
+      description = "Regenera el panel de nueva pestaña cuando cambian sus entradas";
+      wantedBy = [ "paths.target" ];
+      pathConfig = {
+        PathChanged = [
+          "${home}/.pi/agent/state/natural-adaptive-routing/control.json"
+          "${home}/.pi/agent/state/natural-adaptive-routing/model-catalog.json"
+          "${home}/.pi/agent/state/natural-adaptive-routing/route-receipts.jsonl"
+          "${home}/.pi/agent/state/natural-adaptive-routing/route-observations.jsonl"
+          "${home}/.pi/agent/state/natural-adaptive-routing/quota-cache.jsonl"
+          "${home}/.pi/agent/subagents.json"
+          "${home}/.pi/agent/antigravity-accounts.json"
+          "${home}/.pi/agent/sessions"
+          "${home}/.config/loon-shell/colors.css"
+          "${home}/.config/mpvpaper/accent.txt"
+          "${home}/.config/hypr/colors.conf"
+        ];
       };
     };
 
