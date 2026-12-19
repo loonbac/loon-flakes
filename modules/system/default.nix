@@ -23,6 +23,16 @@
     ./newtab-dashboard.nix
   ];
 
+  # ---- /tmp en tmpfs ----
+  # El screencopy de Wayland (wf-recorder vía ressy-clips) crea archivos
+  # compartidos en /tmp por frame capturado; con /tmp sobre el SSD del
+  # sistema ese churn llenaba la cola de E/S y disparaba el lag a picos de
+  # 100 % de IO%. /tmp es volátil por definición (tmpfiles-clean lo barre
+  # igual), así que va a RAM con techo del 50 % para que un temporal grande
+  # no se coma la memoria entera.
+  boot.tmp.useTmpfs = true;
+  boot.tmp.tmpfsSize = "50%";
+
   # ---- Zona horaria y localización ----
   time.timeZone = "America/Lima";
 
