@@ -10,16 +10,12 @@
 # Para configurar: `systemctl --user stop ressy-clips`, abrir la TUI,
 # salir con q (muere su daemon hijo) y `systemctl --user start ressy-clips`.
 #
-# El PATH del servicio lo fija el módulo upstream (rev 787b0c6+): sin él,
+# El entorno del servicio (WAYLAND_DISPLAY + PATH del sistema) lo fija el
+# módulo upstream vía serviceConfig.Environment (rev 6424242+): sin PATH,
 # el daemon no encuentra `niri`/`notify-send` y el grabador muere en loop.
-# Acá solo se repite ese mismo valor con mkForce para resolver el conflicto
-# de prioridad contra la definición por defecto de NixOS para las unidades
-# de usuario (ambas son plain y no se pueden fusionar).
-{ lib, ... }:
+# Acá ya no hace falta ningún override local.
+{ ... }:
 
 {
   services.ressy-clips.enable = true;
-
-  systemd.user.services.ressy-clips.environment.PATH = lib.mkForce
-    "/run/wrappers/bin:/run/current-system/sw/bin";
 }
