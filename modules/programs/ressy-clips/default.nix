@@ -9,15 +9,17 @@
 # levantaría un segundo daemon y habría dos capturas/escuchas a la vez.
 # Para configurar: `systemctl --user stop ressy-clips`, abrir la TUI,
 # salir con q (muere su daemon hijo) y `systemctl --user start ressy-clips`.
+#
+# El PATH del servicio lo fija el módulo upstream (rev 787b0c6+): sin él,
+# el daemon no encuentra `niri`/`notify-send` y el grabador muere en loop.
+# Acá solo se repite ese mismo valor con mkForce para resolver el conflicto
+# de prioridad contra la definición por defecto de NixOS para las unidades
+# de usuario (ambas son plain y no se pueden fusionar).
 { lib, ... }:
 
 {
   services.ressy-clips.enable = true;
 
-  # El módulo upstream no fija PATH: la unidad hereda el mínimo de systemd
-  # y el daemon no encuentra `niri` (para detectar la salida landscape) ni
-  # `notify-send` (feedback), por lo que wf-recorder muere en loop con la
-  # salida vacía. PATH del sistema, como el resto de servicios de sesión.
   systemd.user.services.ressy-clips.environment.PATH = lib.mkForce
     "/run/wrappers/bin:/run/current-system/sw/bin";
 }
