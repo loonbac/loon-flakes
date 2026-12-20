@@ -43,6 +43,7 @@ in
 
   # El PC es la máquina de streaming: OBS captura `pear_twitch.monitor`.
   programs.pear-desktop.twitchSink = true;
+  programs.ytm-rs.twitchSink = true;
 
   programs.obs-studio.package = obsWithStreamingScripts;
   programs.obs-studio.plugins = [
