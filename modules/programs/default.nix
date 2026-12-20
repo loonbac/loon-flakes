@@ -21,6 +21,7 @@
     ./gentle-ai
     ./pi-ssh-clipboard
     ./pear-desktop
+    ./ytm-rs
     ./anydesk
     ./helium
     ./ressy-clips
