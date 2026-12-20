@@ -1,12 +1,41 @@
 # Módulo "programs/ytm-rs": cliente nativo de YouTube Music (Rust/egui).
 # El paquete es el launcher mutable de pkgs/ytm-rs: descarga la portable
 # oficial a ~/.local/share/ytm-rs en el primer arranque y se autoactualiza
-# ahí; un rebuild no lo toca. Sin wrapper de sink virtual: el audio sale por
-# la salida normal de PipeWire.
-{ pkgs, ... }:
+# ahí; un rebuild no lo toca.
+{ config, lib, pkgs, ... }:
 
+let
+  cfg = config.programs.ytm-rs;
+in
 {
-  environment.systemPackages = [
-    (pkgs.callPackage ../../../pkgs/ytm-rs { })
-  ];
+  options.programs.ytm-rs = {
+    twitchSink = lib.mkEnableOption "enrutar el audio de ytm-rs al sumidero `pear_twitch` para que OBS lo capture; requiere programs.pear-desktop.twitchSink";
+  };
+
+  config = {
+    environment.systemPackages = [
+      (pkgs.callPackage ../../../pkgs/ytm-rs { })
+    ];
+
+    # ytm-rs reproduce por ALSA (rodio/cpal), no por PulseAudio, así que
+    # PULSE_SINK no le afecta. Con el dispositivo "Default" (`alsa:default`)
+    # pasa por el plugin pipewire-alsa y aparece en PipeWire como el stream
+    # `alsa_playback.ytm-rs`; esta regla lo conecta al sumidero en vez del
+    # sink por defecto.
+    services.pipewire.wireplumber.extraConfig."54-ytm-rs-twitch" = lib.mkIf cfg.twitchSink {
+      "stream.rules" = [
+        {
+          matches = [
+            {
+              "media.class" = "Stream/Output/Audio";
+              "node.name" = "alsa_playback.ytm-rs";
+            }
+          ];
+          actions.update-props = {
+            "target.object" = "pear_twitch";
+          };
+        }
+      ];
+    };
+  };
 }
