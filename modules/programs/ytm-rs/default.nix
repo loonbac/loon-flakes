@@ -20,22 +20,25 @@ in
     # ytm-rs reproduce por ALSA (rodio/cpal), no por PulseAudio, así que
     # PULSE_SINK no le afecta. Con el dispositivo "Default" (`alsa:default`)
     # pasa por el plugin pipewire-alsa y aparece en PipeWire como el stream
-    # `alsa_playback.ytm-rs`; esta regla lo conecta al sumidero en vez del
-    # sink por defecto.
-    services.pipewire.wireplumber.extraConfig."54-ytm-rs-twitch" = lib.mkIf cfg.twitchSink {
-      "stream.rules" = [
+    # `alsa_playback.ytm-rs`; el hook de WirePlumber lo conecta al sumidero
+    # en vez del sink por defecto.
+    services.pipewire.wireplumber.extraScripts."54-ytm-rs-twitch-sink.lua" =
+      lib.mkIf cfg.twitchSink (builtins.readFile ./ytm-rs-twitch-sink.lua);
+
+    services.pipewire.wireplumber.extraConfig."54-ytm-rs-twitch-sink" = lib.mkIf cfg.twitchSink {
+      "wireplumber.components" = [
         {
-          matches = [
-            {
-              "media.class" = "Stream/Output/Audio";
-              "node.name" = "alsa_playback.ytm-rs";
-            }
-          ];
-          actions.update-props = {
-            "target.object" = "pear_twitch";
-          };
+          name = "54-ytm-rs-twitch-sink.lua";
+          type = "script/lua";
+          provides = "hooks.custom.ytm-rs-twitch-sink";
         }
       ];
+
+      "wireplumber.profiles" = {
+        main = {
+          "hooks.custom.ytm-rs-twitch-sink" = "required";
+        };
+      };
     };
   };
 }
