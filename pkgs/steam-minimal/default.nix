@@ -11,7 +11,8 @@ let
   # que el app launcher no muestre Steam.
   steamUnwrappedMinimal = steam-unwrapped.overrideAttrs (old: {
     postInstall = (old.postInstall or "") + ''
-      rm -f "$out/share/applications/steam.desktop"
+      # El .desktop real y el symlink que steam-unwrapped deja en lib/steam.
+      rm -f "$out/share/applications/steam.desktop" "$out/lib/steam/steam.desktop"
     '';
   });
 in
