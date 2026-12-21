@@ -19,6 +19,7 @@
   writeShellScript,
   writeText,
   steam-unwrapped,
+  nativeCompat,
   ffmpeg,
   libpulseaudio,
   dbus,
@@ -64,6 +65,9 @@ let
     # Libs dlopen-eadas que autoPatchelf no ve (Wayland/X11/xkbcommon) y las de
     # buildInputs, presentes en el cierre aunque no sean NEEDED del binario.
     export LD_LIBRARY_PATH="@libs@''${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+    # Compatibilidad de juegos nativos con librerías glibc viejas (ver
+    # pkgs/aurora-native-compat): intercepta exec/spawn solo dentro de Aurora.
+    export LD_PRELOAD="@compat@''${LD_PRELOAD:+:$LD_PRELOAD}"
     exec "@out@/libexec/aurora/aurora" "$@"
   '';
 
@@ -127,6 +131,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     # interpreta ${"$"}{STEAM_ROOT}.
     sed -e "s|@out@|$out|g" \
         -e "s|@libs@|${libPath}|g" \
+        -e "s|@compat@|${nativeCompat}/lib/libaurora_native_compat.so|g" \
         ${wrapper} > "$out/bin/aurora"
     chmod +x "$out/bin/aurora"
 

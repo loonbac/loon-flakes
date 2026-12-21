@@ -13,7 +13,9 @@ in
 
     package = lib.mkOption {
       type = lib.types.package;
-      default = pkgs.aurora or (pkgs.callPackage ../../../pkgs/aurora { });
+      default = pkgs.aurora or (pkgs.callPackage ../../../pkgs/aurora {
+        nativeCompat = pkgs.callPackage ../../../pkgs/aurora-native-compat { };
+      });
       defaultText = lib.literalExpression "pkgs.aurora";
       description = "Aurora package to install.";
     };
