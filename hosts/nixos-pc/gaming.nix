@@ -90,6 +90,10 @@ in
 
   environment.systemPackages = [
     dolphinForStreaming
+    # Motor de Valve mínimo para Aurora: Steam oficial en disco (bootstrap,
+    # Steamworks, Proton y runtime) sin entrada .desktop ni servicios propios.
+    # Aurora reutiliza ~/.local/share/Steam; no se lanza el cliente de Valve.
+    (pkgs.callPackage ../../pkgs/steam-minimal { })
     pkgs.lunar-client
     # OneClient (Polyfrost OneLauncher): paquete AppImage del flake de upstream,
     # ya integrado en el sistema (sin sandbox de Flatpak).
