@@ -39,6 +39,11 @@ let
       '';
 in
 {
+  # Grabadora zero-copy para ressy-clips (1080p60 NVENC): el módulo instala
+  # gsr-kms-server con cap_sys_admin+ep en /run/wrappers/bin, que ressy-clips
+  # detecta para usar gpu-screen-recorder en vez de wf-recorder.
+  programs.gpu-screen-recorder.enable = true;
+
   loon.programs.obs-studio.enable = true;
 
   # El PC es la máquina de streaming: OBS captura `pear_twitch.monitor`.
