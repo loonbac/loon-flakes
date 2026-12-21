@@ -8,6 +8,9 @@
     enable = true;
     libraries = with pkgs; [
       stdenv.cc.cc.lib
+      # `libcrypt.so.1` legado: juegos/binarios precompilados de la era glibc<2.34
+      # lo piden y NixOS moderno solo trae libxcrypt.so.2.
+      libxcrypt-legacy
       zlib
       libvlc
       openssl
