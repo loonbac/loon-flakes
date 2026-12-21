@@ -206,7 +206,9 @@
         # Se publica en la caché binaria: ninguna máquina lo compila en local.
         luciole = pkgs.callPackage ./pkgs/luciole { src = luciole; };
         # Aurora: cliente de Steam nativo en Rust (sustituye a programs.steam en nixos-pc).
-        aurora = pkgsUnfree.callPackage ./pkgs/aurora { };
+        aurora = pkgsUnfree.callPackage ./pkgs/aurora {
+          nativeCompat = pkgsUnfree.callPackage ./pkgs/aurora-native-compat { };
+        };
       };
 
       nixosConfigurations = {
