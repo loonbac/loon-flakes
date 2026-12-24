@@ -106,20 +106,20 @@ in
     pathConfig.PathModified = [ "${config.loon.home}/Videos/Wallpapers" ];
   };
 
-  # Google Drive como partición de red (rclone mount): los archivos se
-  # leen/escriben en streaming contra la nube, sin descargar el Drive.
-  # La caché VFS queda acotada (512M / 48h) para que el disco local no se
-  # llene con la actividad de lectura. Directorios/atributos casi en vivo:
+  # Google Drive como partición de red (rclone mount). La caché VFS va en
+  # modo full (acotada a 512M / 48h): el archivo se descarga local al leerse
+  # y de ahi sirven seeks/demux de reproductores como VLC, que con streaming
+  # minimal se quedan sin poder prellenar su buffer sobre FUSE. Directorios/atributos casi en vivo:
   # caché de 10s más polling de cambios de Drive cada minuto, para que lo
   # creado en la web aparezca en el montaje en segundos, no en horas. No
   # arranca hasta que existe la
   # configuración del remoto (el OAuth se crea una vez, aparte).
   systemd.user.services.rclone-gdrive = sessionUnit // {
-    description = "Google Drive montado con rclone (caché mínima acotada)";
+    description = "Google Drive montado con rclone (caché completa acotada)";
     unitConfig.ConditionPathExists = "${config.loon.home}/.config/rclone/rclone.conf";
     serviceConfig = resilientService // {
       ExecStartPre = "${pkgs.coreutils}/bin/mkdir -p ${config.loon.home}/GoogleDrive";
-      ExecStart = "${pkgs.rclone}/bin/rclone mount gdrive: ${config.loon.home}/GoogleDrive --vfs-cache-mode minimal --vfs-cache-max-size 512M --vfs-cache-max-age 48h --dir-cache-time 10s --attr-timeout 10s --poll-interval 1m --buffer-size 16M --drive-chunk-size 64M --umask 022";
+      ExecStart = "${pkgs.rclone}/bin/rclone mount gdrive: ${config.loon.home}/GoogleDrive --vfs-cache-mode full --vfs-cache-max-size 512M --vfs-cache-max-age 48h --dir-cache-time 10s --attr-timeout 10s --poll-interval 1m --buffer-size 16M --drive-chunk-size 64M --umask 022";
     };
   };
 
