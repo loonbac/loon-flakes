@@ -99,6 +99,8 @@ binds {
     Super+E { spawn "nautilus"; }
     Super+Q { close-window; }
     Super+F { maximize-column; }
+    // Pantalla completa real de la ventana enfocada.
+    Super+Shift+F { fullscreen-window; }
     // Alternar la ventana enfocada entre el mosaico y el modo flotante.
     Super+T { toggle-window-floating; }
 
