@@ -30,5 +30,14 @@ in
     ];
 
     environment.systemPackages = [ cfg.package ];
+
+    # GE-Proton para juegos Windows bajo Aurora. Aurora descubre los compat
+    # tools en `<root>/compatibilitytools.d` (root = ~/.local/share/Steam) y en
+    # nixpkgs solo `programs.steam` los instala; aquí se enlaza el output
+    # `steamcompattool`, que ya trae su `compatibilitytool.vdf`.
+    systemd.tmpfiles.rules = [
+      "d ${config.loon.home}/.local/share/Steam/compatibilitytools.d 0755 ${config.loon.username} users -"
+      "L+ ${config.loon.home}/.local/share/Steam/compatibilitytools.d/GE-Proton - - - - ${pkgs.proton-ge-bin.steamcompattool}"
+    ];
   };
 }

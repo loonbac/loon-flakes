@@ -26,6 +26,7 @@
   openssl,
   systemd,
   libglvnd,
+  vulkan-loader,
   libxkbcommon,
   libx11,
   libxcursor,
@@ -41,6 +42,7 @@ let
     openssl
     systemd
     libglvnd
+    vulkan-loader
     libxkbcommon
     libx11
     libxcursor
