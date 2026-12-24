@@ -5,6 +5,7 @@
 {
   imports = [
     ./fish
+    ./fastfetch
     ./ghostty
     ./rust
     ./golang
