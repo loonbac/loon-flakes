@@ -159,11 +159,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798127895,
-        "narHash": "sha256-XG6q4wJjTYv6cxLDfnYvJbM7nhGrDqle5In4v9KNWok=",
+        "lastModified": 1798128978,
+        "narHash": "sha256-vTrttgG+bYlxZkLcH7XXJfZY5tVRQw8goifvrb5y/zs=",
         "owner": "loonbac",
         "repo": "port",
-        "rev": "52a5b1786727b809dbb65205b02d021f3f3a9d15",
+        "rev": "d915d7012b04022d7b3bd61c1db8447c623776e7",
         "type": "github"
       },
       "original": {
