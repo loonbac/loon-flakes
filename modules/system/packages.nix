@@ -180,7 +180,7 @@ in
         (pkgs.callPackage ../../pkgs/battery-notify { })
     # Fondo de pantalla animado (video en loop detrás de las ventanas).
     mpvpaper
-    mpv
+    vlc
     # Acento dinámico: extrae el color del wallpaper para niri/loon-bar.
     accentWallpaper
     ffmpeg
