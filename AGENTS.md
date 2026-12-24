@@ -82,10 +82,11 @@ exactos y las trampas aprendidas en el camino.
     ├── networking/            # networkmanager, firewall
     ├── services/              # openssh, tailscale (+ts-bypass), udisks2, nixos-updates,
     │                          #   moonlight-power
-    ├── programs/              # 18 módulos: fish, ghostty, rust, gtk, hyprlock, nautilus,
-    │                          #   quickshell, yazi, wine,
+    ├── programs/              # 22 módulos: fish, fastfetch, ghostty, rust, gtk, hyprlock,
+    │                          #   quickshell, yazi, wine, golang,
     │                          #   equibop, gentle-ai, obs-studio, obs-pwvideo,
-    │                          #   pi-ssh-clipboard, pear-desktop (Pear + sink virtual pear_twitch)
+    │                          #   pi-ssh-clipboard, pear-desktop (Pear + sink virtual pear_twitch),
+    │                          #   aurora, anydesk, helium, luciole, ressy-clips, ytm-rs
     ├── wayland/
     │   ├── niri/              # compositor: config.kdl + session-services.nix (unidades sesión)
     │   └── dms-greeter/       # greeter DankMaterialShell
