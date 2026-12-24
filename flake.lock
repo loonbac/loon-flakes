@@ -21,22 +21,6 @@
         "type": "github"
       }
     },
-    "crane": {
-      "locked": {
-        "lastModified": 1796168165,
-        "narHash": "sha256-YWX0RjFUUEPLpV0YAtHc9YNWkcR8Y7RDJ97E5Dmo5gE=",
-        "owner": "ipetkov",
-        "repo": "crane",
-        "rev": "5b11710bb76ad7a97764dc630775a89d34d8c019",
-        "type": "github"
-      },
-      "original": {
-        "owner": "ipetkov",
-        "repo": "crane",
-        "rev": "5b11710bb76ad7a97764dc630775a89d34d8c019",
-        "type": "github"
-      }
-    },
     "flake-utils": {
       "inputs": {
         "systems": "systems"
@@ -170,40 +154,22 @@
     },
     "port": {
       "inputs": {
-        "crane": "crane",
         "nixpkgs": [
           "nixpkgs"
-        ],
-        "port-plugins": "port-plugins"
+        ]
       },
       "locked": {
-        "lastModified": 1797690843,
-        "narHash": "sha256-5Emi7QZ44mdHQjd3Y95xdZW0BG/p9Lvw/fBa72d2kn4=",
+        "lastModified": 1798127895,
+        "narHash": "sha256-XG6q4wJjTYv6cxLDfnYvJbM7nhGrDqle5In4v9KNWok=",
         "owner": "loonbac",
         "repo": "port",
-        "rev": "516025c6620caeb2e822167d3efb2dad9d9bb1d7",
+        "rev": "52a5b1786727b809dbb65205b02d021f3f3a9d15",
         "type": "github"
       },
       "original": {
         "owner": "loonbac",
         "ref": "master",
         "repo": "port",
-        "type": "github"
-      }
-    },
-    "port-plugins": {
-      "flake": false,
-      "locked": {
-        "lastModified": 1792047132,
-        "narHash": "sha256-WS9foDcETsLcA2hhUPZJwB3VIkc6RxHhlqe29AYJ3fA=",
-        "owner": "loonbac",
-        "repo": "port-plugins",
-        "rev": "a41de0b6dbcefb40f02d0550f842b37b5fbf5953",
-        "type": "github"
-      },
-      "original": {
-        "owner": "loonbac",
-        "repo": "port-plugins",
         "type": "github"
       }
     },
