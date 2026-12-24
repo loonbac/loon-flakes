@@ -25,17 +25,19 @@ in
   hardware.graphics.enable32Bit = true;
   services.pipewire.alsa.support32Bit = true;
   hardware.steam-hardware.enable = true;
-  # Sober, PokeMMO y Epic Games Launcher se instalan desde Flathub. Este módulo
-  # se importa solo en nixos-pc, por lo que ni Flatpak ni estos juegos llegan a
-  # la laptop. Los runtimes GL/GL32 de NVIDIA se derivan dinámicamente de
-  # `config.hardware.nvidia.package.version` para que Flatpak nunca caiga en
-  # renderizado por CPU (`llvmpipe`) tras cambiar de versión de driver.
+  # Sober, PokeMMO, Epic Games Launcher y Twintail Launcher se instalan desde
+  # Flathub. Este módulo se importa solo en nixos-pc, por lo que ni Flatpak ni
+  # estos juegos llegan a la laptop. Los runtimes GL/GL32 de NVIDIA se derivan
+  # dinámicamente de `config.hardware.nvidia.package.version` para que Flatpak
+  # nunca caiga en renderizado por CPU (`llvmpipe`) tras cambiar de versión de
+  # driver.
   services.flatpak = {
     enable = true;
     packages = [
       "org.vinegarhq.Sober"
       "com.pokemmo.PokeMMO"
       "com.epicgames.launcher"
+      "app.twintaillauncher.ttl"
     ]
     ++ lib.optionals config.hardware.nvidia.enabled [
       "runtime/org.freedesktop.Platform.GL.nvidia-${nvidiaFlatpakVer}/x86_64/1.4"
@@ -62,6 +64,17 @@ in
       # PokeMMO necesita poder seleccionar ROMs y otros archivos guardados en
       # cualquier carpeta del usuario.
       "com.pokemmo.PokeMMO".Context.filesystems = [ "home" ];
+
+      # Twintail solo declara `--socket=x11` en su manifest de Flathub. En niri
+      # no hay XWayland corriendo, así que sin este socket la app falla al
+      # arrancar (`Failed to initialize GTK`). El launcher usa Tauri/WebKitGTK,
+      # que ya habla Wayland nativo: se añade el socket sin quitar x11.
+      "app.twintaillauncher.ttl".Context.sockets = [ "wayland" ];
+
+      # El disco de juegos (`~/Juegos`) no está entre los filesystems del
+      # manifest. Sin este permiso el sandbox no lo ve y el botón "Change" de
+      # la app no puede elegirlo como destino de instalación.
+      "app.twintaillauncher.ttl".Context.filesystems = [ "~/Juegos" ];
     };
   };
 
