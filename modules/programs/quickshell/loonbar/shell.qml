@@ -96,6 +96,9 @@ ShellRoot {
         visible: servidor.trackedNotifications.values.length > 0
 
         WlrLayershell.namespace: "loon:notificaciones"
+        // Capa overlay: por encima de ventanas en pantalla completa (juegos).
+        // Sigue sin robar foco ni mouse: keyboardFocus None y mascara vacia.
+        WlrLayershell.layer: WlrLayer.Overlay
         exclusionMode: ExclusionMode.Ignore
         WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
 
