@@ -40,7 +40,7 @@ run_health() { # <dir> [freeDiskGb]
   HOST_HEALTH_X11_DIR="$dir/x11" \
   HOST_HEALTH_DISK_PATH="$dir" \
   HOST_HEALTH_FREE_DISK_GB="$disk" \
-  HOST_HEALTH_GAMEMODE_BIN="${HOST_HEALTH_GAMEMODE_BIN:-$dir/bin/gamemoded}" \
+  HOST_HEALTH_GAMEMODE_BIN="$dir/bin/gamemoded" \
     "$bin"
 }
 field() { # <json> <jq expr>

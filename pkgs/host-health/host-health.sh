@@ -113,6 +113,13 @@ cpu_temp_c() {
   hwmon_temp_by_label k10temp Tctl && return 0
   return 1
 }
+resolve_gamemode_bin() {
+  # Override de tests, gamemoded en PATH (bin/) y respaldo ../libexec/gamemoded.
+  local d
+  if [ -n "${HOST_HEALTH_GAMEMODE_BIN:-}" ]; then printf '%s' "$HOST_HEALTH_GAMEMODE_BIN"; return; fi
+  command -v gamemoded 2>/dev/null && return
+  for d in ${PATH//:/ }; do [ -x "$d/../libexec/gamemoded" ] && printf '%s' "$d/../libexec/gamemoded" && return; done
+}
 gpu_load_pct() {
   # % ocupado si existe gpu_busy_percent (AMD); 0 en caso contrario.
   local f v
@@ -137,8 +144,8 @@ gaming_active() {
   [ "$gpu" -gt 35 ] && return 0
   # Estado real de GameMode: el demonio puede estar vivo sin ningún juego
   # ("gamemode is inactive"). Solo "is active" cuenta como gaming.
-  gamemode_bin=${HOST_HEALTH_GAMEMODE_BIN:-gamemoded}
-  if command -v "$gamemode_bin" >/dev/null 2>&1; then
+  gamemode_bin=$(resolve_gamemode_bin)
+  if [ -n "$gamemode_bin" ] && command -v "$gamemode_bin" >/dev/null 2>&1; then
     gm=$(timeout 1 "$gamemode_bin" -s 2>/dev/null)
     case "$gm" in
       *"is active"*) return 0 ;;
