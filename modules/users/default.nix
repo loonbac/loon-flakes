@@ -15,6 +15,13 @@ in
     packages = with pkgs; [ ];
     # Shell por defecto: fish.
     shell = pkgs.fish;
+    # Llave declarativa del VPS de operaciones (pool de runners). NixOS la
+    # escribe en /etc/ssh/authorized_keys.d/<usuario> y sshd la suma a las
+    # llaves existentes de ~/.ssh/authorized_keys (verificado en la config
+    # generada): declarar esta lista no reemplaza los accesos actuales.
+    openssh.authorizedKeys.keys = [
+      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIO7l2eTFaIKg3x0Ujdag6L0qAcwTQpNR+UGcaW1WHHfo vps-hostbrr-remote-ops"
+    ];
   };
 
   # npm global: instala en ~/.npm-global (el prefix del store de Nix es
