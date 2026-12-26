@@ -59,6 +59,7 @@ let
   ];
 
   localPiPackages = [
+    "npm:@estebanforge/pi-antigravity-bridge"
     "npm:pi-discord-activity"
     "npm:pi-web-access"
     "npm:pi-btw"
@@ -75,6 +76,7 @@ let
   piPackages = (map (package: package.source) corePiPackages) ++ localPiPackages;
 
   piPackageNames = [
+    "@estebanforge/pi-antigravity-bridge"
     "pi-discord-activity"
     "gentle-pi"
     "gentle-engram"
@@ -689,6 +691,7 @@ writeShellApplication {
         )
       fi
     }
+    install_missing_package @estebanforge/pi-antigravity-bridge npm:@estebanforge/pi-antigravity-bridge
     install_missing_package pi-discord-activity npm:pi-discord-activity
     install_missing_package pi-web-access npm:pi-web-access
     install_missing_package pi-btw npm:pi-btw
