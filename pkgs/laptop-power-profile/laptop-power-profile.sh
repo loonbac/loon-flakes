@@ -131,7 +131,7 @@ apply_misc() {
   write_optional "$sysfs/module/snd_hda_intel/parameters/power_save" "$audio"
 }
 current_profile() {
-  if on_ac; then printf 'ac-rendimiento\n'; else printf 'bateria-ahorro\n'; fi
+  if on_ac; then printf 'ac-equilibrado\n'; else printf 'bateria-ahorro\n'; fi
 }
 apply_profile() {
   mkdir -p "$state_dir"
@@ -140,14 +140,17 @@ apply_profile() {
     return 0
   fi
   if on_ac; then
-    apply_cpu performance performance performance 0 || err "falló al menos un control de CPU en AC"
+    # AC equilibrado deliberado: governor powersave con EPP balance_performance
+    # (intel_pstate sube frecuencias bajo demanda sin fijar el governor ni el
+    # platform_profile en performance) y turbo disponible para ráfagas.
+    apply_cpu powersave balance_performance balanced 0 || err "falló al menos un control de CPU en AC"
     apply_wifi off on
     apply_pci_runtime 0000:00:17.0 0x8086 0x51d3 on
     apply_pci_runtime 0000:01:00.0 0x1e0f 0x001b on
     apply_sata max_performance on 0
     apply_bluetooth ac
     apply_misc 1 500 0
-    echo 'ac-rendimiento'
+    echo 'ac-equilibrado'
   else
     apply_cpu powersave power quiet 1 || err "falló al menos un control de CPU en batería"
     apply_wifi on auto
