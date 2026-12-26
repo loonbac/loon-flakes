@@ -66,6 +66,9 @@ in
       "d ${cacheRoot}/pnpm-store 0755 ${username} users -"
       "d ${cacheRoot}/npm 0755 ${username} users -"
       "d ${cacheRoot}/uv 0755 ${username} users -"
+      # Padre explícito: sin esta regla tmpfiles crea go/ como root y no
+      # llega a crear mod/ ni build/ (visto en vivo en la laptop).
+      "d ${cacheRoot}/go 0755 ${username} users -"
       "d ${cacheRoot}/go/mod 0755 ${username} users -"
       "d ${cacheRoot}/go/build 0755 ${username} users -"
     ];
