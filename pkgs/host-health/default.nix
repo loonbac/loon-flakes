@@ -4,7 +4,7 @@
 let
   main = pkgs.writeShellApplication {
     name = "host-health";
-    runtimeInputs = with pkgs; [ coreutils gawk gnugrep jq procps ];
+    runtimeInputs = with pkgs; [ coreutils gamemode gawk gnugrep jq procps ];
     text = builtins.readFile ./host-health.sh;
   };
 
