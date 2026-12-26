@@ -140,8 +140,13 @@ gaming_active() {
       gamescope|wine|wine64|wineserver|lutris|reaper|dolphin-emu|rpcs3|pcsx2|cemu|xemu|yuzu|ryujinx) return 0 ;;
     esac
   done
+  # Umbral GPU como disparador único: 80%. Con 35% el escritorio de
+  # nixos-pc marca 36-40% sostenido en idle (mpvpaper, Equibop, PORT,
+  # gpu-screen-recorder) y quedaba inelegible permanente sin jugar nada;
+  # un juego real satura la GPU. Procesos y GameMode activo siguen siendo
+  # la señal primaria.
   gpu=$(gpu_load_pct)
-  [ "$gpu" -gt 35 ] && return 0
+  [ "$gpu" -ge 80 ] && return 0
   # Estado real de GameMode: el demonio puede estar vivo sin ningún juego
   # ("gamemode is inactive"). Solo "is active" cuenta como gaming.
   gamemode_bin=$(resolve_gamemode_bin)
@@ -154,7 +159,7 @@ gaming_active() {
   # NVIDIA: solo si no hubo gpu_busy_percent legible y existe nvidia-smi.
   if command -v nvidia-smi >/dev/null 2>&1; then
     gpu=$(nvidia-smi --query-gpu=utilization.gpu --format=csv,noheader,nounits 2>/dev/null | head -n 1 | tr -dc '0-9')
-    is_int "$gpu" && [ "$gpu" -gt 35 ] && return 0
+    is_int "$gpu" && [ "$gpu" -ge 80 ] && return 0
   fi
   return 1
 }
