@@ -19,16 +19,23 @@ let
     text = builtins.readFile ./laptop-power-profile-session.sh;
   };
 
+  batteryChargeLimit = pkgs.writeShellApplication {
+    name = "laptop-battery-charge-limit";
+    runtimeInputs = with pkgs; [ coreutils ];
+    text = builtins.readFile ./laptop-battery-charge-limit.sh;
+  };
+
   focusedTests = pkgs.runCommand "laptop-power-profile-focused-tests" {
     nativeBuildInputs = with pkgs; [ bash coreutils gnugrep gawk ];
   } ''
     ${pkgs.bash}/bin/bash ${./tests/test-power-profile.sh} \
-      ${rootProfile}/bin/laptop-power-profile
+      ${rootProfile}/bin/laptop-power-profile \
+      ${batteryChargeLimit}/bin/laptop-battery-charge-limit
     touch "$out"
   '';
 in
 pkgs.symlinkJoin {
   name = "laptop-power-profile";
-  paths = [ rootProfile sessionProfile ];
+  paths = [ rootProfile sessionProfile batteryChargeLimit ];
   passthru.tests.focused = focusedTests;
 }
