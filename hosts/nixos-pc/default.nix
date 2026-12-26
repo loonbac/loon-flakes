@@ -31,6 +31,9 @@
   # ~/.config/loon/pi-personal.json (fuera de git).
   loon.personal.enable = true;
   loon.programs.wine.enable = true;
+  # Pool de runners + cachés globales: el PC es el builder grande (30G sccache).
+  loon.devCache.enable = true;
+  loon.devCache.sccacheCacheSize = "30G";
 
   # La barra solo se muestra en el monitor principal horizontal; el vertical
   # secundario (HDMI-A-2) queda libre.

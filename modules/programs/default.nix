@@ -9,6 +9,7 @@
     ./ghostty
     ./rust
     ./golang
+    ./dev-cache
     ./quickshell
     ./equibop
     ./luciole
