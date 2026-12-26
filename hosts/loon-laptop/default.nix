@@ -25,6 +25,8 @@
   # Catálogo personal de Pi (providers, jueces, MCP) leído de
   # ~/.config/loon/pi-personal.json (fuera de git).
   loon.personal.enable = true;
+  # Pool de runners + cachés globales (sccache 8G por defecto, disco chico).
+  loon.devCache.enable = true;
   system.stateVersion = "26.05";
 
   # Bypass antiguo desfasado; se reemplaza por Cloudflare Tunnel (bypass.loonbac-dev.moe)
