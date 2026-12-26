@@ -56,8 +56,19 @@ detect_display() {
 
 name="" binary="" url="" cwd=""
 declare -a extra_args=()
+usage() {
+  cat <<'EOF'
+Uso:
+  remote-launch --name <app> --binary <ruta> [--cwd <dir>] [-- <args...>]
+  remote-launch --name <app> --url <url>
+Lanza desacoplado en la sesión gráfica activa (systemd-run --user) y
+devuelve JSON {ok,unit,host}. Logs: journalctl --user -u <unit>.
+Nunca mata ni cierra ventanas existentes.
+EOF
+}
 while [ $# -gt 0 ]; do
   case "$1" in
+    -h|--help) usage; exit 0 ;;
     --name) [ $# -ge 2 ] || err_json "falta valor para --name"; name=$2; shift 2 ;;
     --binary) [ $# -ge 2 ] || err_json "falta valor para --binary"; binary=$2; shift 2 ;;
     --url) [ $# -ge 2 ] || err_json "falta valor para --url"; url=$2; shift 2 ;;
