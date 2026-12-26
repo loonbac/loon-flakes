@@ -102,7 +102,7 @@ apply_profile() {
     # Los motivos de pausa se apilan: en AC se retira solo el motivo 'power-profile'
     # y el wallpaper reanuda únicamente si no restan otros motivos (ej. ventana opaca).
     [ -n "$wallpaper" ] && mpvpaper-wallpaper resume power-profile >/dev/null 2>&1 || true
-    echo ac-rendimiento
+    echo ac-equilibrado
   else
     set_display_mode 59000 61000
     wallpaper=$(wait_for_wallpaper) || wallpaper=""
@@ -114,7 +114,7 @@ apply_profile() {
 }
 status() {
   local profile mode wallpaper
-  if on_ac; then profile=ac-rendimiento; else profile=bateria-ahorro; fi
+  if on_ac; then profile=ac-equilibrado; else profile=bateria-ahorro; fi
   mode=$(current_mode)
   wallpaper=$(mpvpaper-wallpaper status 2>/dev/null)
   printf 'perfil=%s salida=eDP-1 modo=%s fondo=%s\n' \

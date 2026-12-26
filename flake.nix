@@ -239,6 +239,7 @@
           moonlight-power = (pkgs.callPackage ./pkgs/moonlight-power {
             inherit loonLaunch;
           }).tests.focused;
+          laptop-power-profile = (pkgs.callPackage ./pkgs/laptop-power-profile { }).tests.focused;
           # Pruebas de los scripts node que genera gentle-ai-bootstrap. El
           # sandbox no trae `nix-store`, así que las referencias del paquete se
           # pasan ya calculadas por Nix.
