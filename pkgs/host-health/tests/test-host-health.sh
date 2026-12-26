@@ -85,12 +85,21 @@ check true "$(field "$out" .gaming)" gaming por gamescope
 check false "$(field "$out" .eligibleForBuild)" no elegible gaming
 check gaming "$(field "$out" .reason)" reason gaming
 
-# Gaming por GPU ocupada >35% sin procesos de juego.
+# GPU ocupada sostenida sin procesos de juego: NO es gaming (el escritorio
+# de nixos-pc marca 36-40% en idle; un juego real satura la GPU).
 d="$tmp/gpu"; make_fake "$d" 1 8388608 55000
 mkdir -p "$d/sys/class/drm/card0/device"
 printf '72\n' > "$d/sys/class/drm/card0/device/gpu_busy_percent"
 out=$(run_health "$d")
-check true "$(field "$out" .gaming)" gaming por gpu_busy_percent
+check false "$(field "$out" .gaming)" gpu 72% sin juego no es gaming
+check true "$(field "$out" .eligibleForBuild)" elegible con gpu 72% sin juego
+
+# GPU saturada (>=80%) sí cuenta aunque no matchee ningún proceso.
+d="$tmp/gpu80"; make_fake "$d" 1 8388608 55000
+mkdir -p "$d/sys/class/drm/card0/device"
+printf '85\n' > "$d/sys/class/drm/card0/device/gpu_busy_percent"
+out=$(run_health "$d")
+check true "$(field "$out" .gaming)" gaming por gpu_busy_percent saturada
 check gaming "$(field "$out" .reason)" reason gaming por GPU
 
 # low_disk tiene prioridad sobre low_ram.
