@@ -57,6 +57,23 @@ in
     };
   };
 
+  # Bucle de la máquina de estados de CPU (battery/ac_balanced/compiling):
+  # sondea cada ~3 s AC, Moonlight, compiladores vivos y temperatura; solo
+  # aplica cuando cambia el estado o la base. El oneshot de arriba sigue
+  # aplicando el perfil base en arranque y eventos AC (con debounce).
+  systemd.services.laptop-power-profile-watch = {
+    description = "Máquina de estados de CPU de loon-laptop (compilación)";
+    wantedBy = [ "multi-user.target" ];
+    after = [ "laptop-power-profile.service" ];
+    serviceConfig = {
+      Type = "simple";
+      ExecStart = "${powerProfile}/bin/laptop-power-profile watch";
+      Environment = "LAPTOP_POWER_SESSION_TRIGGER=${triggerSessionProfile}/bin/loon-laptop-power-session-trigger";
+      Restart = "on-failure";
+      RestartSec = "5s";
+    };
+  };
+
   systemd.user.services.laptop-power-profile-session = {
     description = "Perfil de refresco niri y wallpaper de loon-laptop";
     wantedBy = [ "graphical-session.target" ];
