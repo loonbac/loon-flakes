@@ -113,6 +113,13 @@ cpu_temp_c() {
   hwmon_temp_by_label k10temp Tctl && return 0
   return 1
 }
+resolve_gamemode_bin() {
+  # Override de tests, gamemoded en PATH (bin/) y respaldo ../libexec/gamemoded.
+  local d
+  if [ -n "${HOST_HEALTH_GAMEMODE_BIN:-}" ]; then printf '%s' "$HOST_HEALTH_GAMEMODE_BIN"; return; fi
+  command -v gamemoded 2>/dev/null && return
+  for d in ${PATH//:/ }; do [ -x "$d/../libexec/gamemoded" ] && printf '%s' "$d/../libexec/gamemoded" && return; done
+}
 gpu_load_pct() {
   # % ocupado si existe gpu_busy_percent (AMD); 0 en caso contrario.
   local f v
@@ -129,11 +136,21 @@ gaming_active() {
     [ -f "$comm_file" ] || continue
     comm=$(read_value "$comm_file") || continue
     case "$comm" in
-      gamescope|wine|wine64|wineserver|lutris|gamemoded|reaper|dolphin-emu|rpcs3|pcsx2|cemu|xemu|yuzu|ryujinx) return 0 ;;
+      # gamemoded NO cuenta por sí solo: el demonio vive ocioso sin juego.
+      gamescope|wine|wine64|wineserver|lutris|reaper|dolphin-emu|rpcs3|pcsx2|cemu|xemu|yuzu|ryujinx) return 0 ;;
     esac
   done
   gpu=$(gpu_load_pct)
   [ "$gpu" -gt 35 ] && return 0
+  # Estado real de GameMode: el demonio puede estar vivo sin ningún juego
+  # ("gamemode is inactive"). Solo "is active" cuenta como gaming.
+  gamemode_bin=$(resolve_gamemode_bin)
+  if [ -n "$gamemode_bin" ] && command -v "$gamemode_bin" >/dev/null 2>&1; then
+    gm=$(timeout 1 "$gamemode_bin" -s 2>/dev/null)
+    case "$gm" in
+      *"is active"*) return 0 ;;
+    esac
+  fi
   # NVIDIA: solo si no hubo gpu_busy_percent legible y existe nvidia-smi.
   if command -v nvidia-smi >/dev/null 2>&1; then
     gpu=$(nvidia-smi --query-gpu=utilization.gpu --format=csv,noheader,nounits 2>/dev/null | head -n 1 | tr -dc '0-9')

@@ -40,6 +40,7 @@ run_health() { # <dir> [freeDiskGb]
   HOST_HEALTH_X11_DIR="$dir/x11" \
   HOST_HEALTH_DISK_PATH="$dir" \
   HOST_HEALTH_FREE_DISK_GB="$disk" \
+  HOST_HEALTH_GAMEMODE_BIN="$dir/bin/gamemoded" \
     "$bin"
 }
 field() { # <json> <jq expr>
@@ -120,5 +121,32 @@ d="$tmp/disp"; make_fake "$d" 1 8388608 55000
 python3 -c "import socket,sys; s=socket.socket(socket.AF_UNIX); s.bind(sys.argv[1])" "$d/runtime/wayland-1"
 out=$(run_health "$d")
 check true "$(field "$out" .hasDisplay)" hasDisplay con wayland-1
+
+# GameMode: el demonio vivo pero inactivo NO es gaming (falso positivo real
+# medido en nixos-pc); solo "gamemode is active" cuenta.
+d="$tmp/gamemode-off"; make_fake "$d" 1 8388608 55000
+mkdir -p "$d/bin"
+printf 'gamemoded\n' > "$d/proc/222/comm"
+{ printf '#!%s\n' "$BASH"; printf 'echo "gamemode is inactive"\n'; } > "$d/bin/gamemoded"
+chmod +x "$d/bin/gamemoded"
+out=$(run_health "$d")
+check false "$(field "$out" .gaming)" gamemoded vivo pero inactive no es gaming
+check true "$(field "$out" .eligibleForBuild)" elegible con gamemode inactive
+
+# GameMode activo sí es gaming.
+d="$tmp/gamemode-on"; make_fake "$d" 1 8388608 55000
+mkdir -p "$d/bin"
+printf 'gamemoded\n' > "$d/proc/222/comm"
+{ printf '#!%s\n' "$BASH"; printf 'echo "gamemode is active"\n'; } > "$d/bin/gamemoded"
+chmod +x "$d/bin/gamemoded"
+out=$(run_health "$d")
+check true "$(field "$out" .gaming)" gamemode is active es gaming
+check gaming "$(field "$out" .reason)" reason gaming con gamemode activo
+
+# Sin binario de gamemode disponible: no es gaming por sí solo.
+d="$tmp/gamemode-absent"; make_fake "$d" 1 8388608 55000
+printf 'gamemoded\n' > "$d/proc/222/comm"
+out=$(run_health "$d")
+check false "$(field "$out" .gaming)" comm gamemoded sin binario no es gaming
 
 echo "ok: todas las pruebas de host-health"
