@@ -40,9 +40,9 @@ run_launch() { # <stub_rc> -- resto args
   WAYLAND_DISPLAY= DISPLAY= \
     "$bin" "$@"
 }
-expect_fail() { # <descripcion> -- resto
+expect_fail() { # <descripcion> <args...>
   local desc=$1
-  shift; shift
+  shift
   rm -f "$tmp/stub.log"
   if run_launch 0 -- "$@" >"$tmp/out.json" 2>"$tmp/err.json"; then
     fail "$desc: debió fallar y no falló"
@@ -76,6 +76,8 @@ echo "ok: modo URL usa xdg-open"
 expect_fail "sin nombre" --binary "$true_bin"
 expect_fail "nombre con espacios" --name "mi app" --binary "$true_bin"
 expect_fail "nombre con slash" --name "../x" --binary "$true_bin"
+expect_fail "nombre con punto inicial" --name ".oculto" --binary "$true_bin"
+expect_fail "nombre con guion inicial" --name "-oculto" --binary "$true_bin"
 expect_fail "binario y url a la vez" --name a --binary "$true_bin" --url https://example.com
 expect_fail "ni binario ni url" --name a
 expect_fail "binario inexistente" --name a --binary /no/existe/bin

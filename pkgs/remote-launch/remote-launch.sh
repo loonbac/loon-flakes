@@ -21,7 +21,8 @@ err_json() {
 is_valid_name() {
   case "$1" in
     [A-Za-z0-9]*[!A-Za-z0-9_-]*|'') return 1 ;;
-    *) return 0 ;;
+    [A-Za-z0-9]*) return 0 ;;
+    *) return 1 ;;
   esac
 }
 host_name() {
