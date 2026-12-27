@@ -18,8 +18,8 @@ const PINS = {
 		coldStartModels: { "deepseek/deepseek-v4.1-flash-1214": ["high", "max"] },
 	},
 	"opencode-go": {
-		effortFloors: { "deepseek-v4.1-flash": "high" },
-		coldStartModels: { "muse-ember-1.1": ["medium", "high", "xhigh", "max"] },
+		effortFloors: { "deepseek-v4.1-flash": "high", "muse-ember-1.1": "high" },
+		coldStartModels: { "muse-ember-1.1": ["high", "xhigh", "max"] },
 	},
 };
 
