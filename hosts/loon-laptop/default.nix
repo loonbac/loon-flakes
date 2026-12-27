@@ -35,9 +35,9 @@
   # Servidores de desarrollo expuestos: 5173 = Vite (tele-owo), 8080 = API axum.
   loon.devPorts = [ 5173 8080 ];
 
-  # Gentle Shell desde fuente: compila Shell (pnpm) + Gentle AI (Go) con los
-  # últimos commits de main en cada activación que cambie la declaración.
-  programs.gentle-ai.gentleShell.channel = "main";
+  # Gentle Shell estable: canal release, la última versión publicada. El
+  # bootstrap converge el prefijo mutable a ese canal en cada activación.
+  programs.gentle-ai.gentleShell.channel = "release";
 
   environment.systemPackages = [
     pkgs.cloudflared
