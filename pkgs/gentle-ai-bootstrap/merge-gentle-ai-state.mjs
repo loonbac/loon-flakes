@@ -13,7 +13,10 @@ for (const key of ["installed_agents", "components"]) {
 state.selection_configured = true;
 state.preset = "full-gentleman";
 state.community_tools_configured = true;
-state.persona = "gentleman";
+// Espeja gentlePortableConfig.persona.mode del manifiesto Nix: la persona
+// por defecto es neutral. El default de upstream (gentleman, con su
+// variante es-AR) no debe reaplicarse en cada actualización vía este estado.
+state.persona = "neutral";
 
 const previous = fs.existsSync(statePath) ? fs.statSync(statePath) : null;
 const mode = previous ? previous.mode & 0o777 : 0o600;
