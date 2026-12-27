@@ -10,6 +10,18 @@ const PINS = {
 	fireworks: {
 		billing: "SUBSCRIPTION",
 		noHardQuotaWindow: true,
+		// No cold start below the effort floor: every fireworks router model
+		// floors at 'high', so 'off'/'low' cold starts contradict the floor.
+		effortFloors: {
+			"accounts/fireworks/routers/deepseek-v4p1-flash-1214-ultrafast": "high",
+			"accounts/fireworks/routers/glm-5p3-flash-ultrafast": "high",
+			"accounts/fireworks/routers/kimi-k3p1-pro-ultrafast": "high",
+		},
+		coldStartModels: {
+			"accounts/fireworks/routers/deepseek-v4p1-flash-1214-ultrafast": ["high", "max"],
+			"accounts/fireworks/routers/glm-5p3-flash-ultrafast": ["high", "max"],
+			"accounts/fireworks/routers/kimi-k3p1-pro-ultrafast": ["high", "max"],
+		},
 	},
 	routerplus: {
 		billing: "SUBSCRIPTION",
@@ -18,7 +30,7 @@ const PINS = {
 		coldStartModels: { "deepseek/deepseek-v4.1-flash-1214": ["high", "max"] },
 	},
 	"opencode-go": {
-		effortFloors: { "deepseek-v4.1-flash": "high", "muse-ember-1.1": "high" },
+		effortFloors: { "deepseek-v4.1-flash": "high", "muse-ember-1.1": "high", "hy4-flash": "high" },
 		coldStartModels: { "muse-ember-1.1": ["high", "xhigh", "max"] },
 	},
 };
