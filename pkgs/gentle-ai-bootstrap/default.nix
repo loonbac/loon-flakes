@@ -75,6 +75,10 @@ let
     # `git:` spec out of settings.packages by package name.
     "@HOME@/Proyectos/pi-loon/pi-night-shift"
     "@HOME@/.local/share/loon-pi-packages/pi-ghost-tools"
+    # Guard contra el bucle de falso overflow: un backend que corta en
+    # `length` muy por debajo de maxTokens disparaba compactaciones
+    # automáticas con el contexto casi vacío (parches-loon).
+    "@HOME@/Proyectos/pi-loon/parches-loon/false-overflow-compaction-guard"
   ];
 
   piPackages = (map (package: package.source) corePiPackages) ++ localPiPackages;
@@ -91,6 +95,7 @@ let
     "pi-secrets"
     "pi-night-shift"
     "pi-ghost-tools"
+    "pi-false-overflow-compaction-guard"
   ];
 
   piSettings = {
@@ -272,6 +277,8 @@ let
   mergeSettings = ./merge-pi-settings.mjs;
 
   mergeModels = ./merge-pi-models.mjs;
+
+  mergeOnboarding = ./merge-pi-onboarding.mjs;
 
   mergeNpmPolicy = ./merge-pi-npm-policy.mjs;
 
@@ -822,6 +829,11 @@ NODE
     [ "$personal_pi_providers" = 1 ] && providers_catalog="$personal_catalog"
     node "${mergeModels}" "$agent_dir/models.json" "${manifest}" "$providers_catalog"
 
+    # Pins de onboarding (billing/coldStart/effortFloors) sobre el archivo que
+    # escribe loon-routing; merge-pi-onboarding.mjs es no-op si no existe o si
+    # un provider aún no está declarado.
+    node "${mergeOnboarding}" "$agent_dir/natural-router/model-onboarding-v1.json"
+
     if [ ! -d "$gentle_pi_root/assets" ]; then
       echo "gentle-ai-bootstrap: gentle-pi did not install correctly" >&2
       exit 1
@@ -906,5 +918,5 @@ NODE
 
   # Referencias de store que los tests node de `tests/` necesitan para localizar
   # el manifiesto y los scripts (el sandbox de Nix no trae `nix-store`).
-  passthru.references = [ manifest mergeModels mergeSettings syncAgentRouting ];
+  passthru.references = [ manifest mergeModels mergeSettings mergeOnboarding syncAgentRouting ];
 }

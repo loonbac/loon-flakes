@@ -1,0 +1,81 @@
+import fs from "node:fs";
+
+// Pins the onboarding fields the owner asked for in
+// ~/.pi/agent/natural-router/model-onboarding-v1.json. That file is written
+// by loon-routing's provider sync, so this merge only patches providers that
+// already exist, merges key-wise into effortFloors/coldStartModels (never
+// clobbering other models), and only writes when something actually changed.
+// A missing file is a no-op: loon-routing owns creating it.
+const PINS = {
+	fireworks: {
+		billing: "SUBSCRIPTION",
+		noHardQuotaWindow: true,
+	},
+	routerplus: {
+		billing: "SUBSCRIPTION",
+		noHardQuotaWindow: true,
+		effortFloors: { "deepseek/deepseek-v4.1-flash-1214": "high" },
+		coldStartModels: { "deepseek/deepseek-v4.1-flash-1214": ["high", "max"] },
+	},
+	"opencode-go": {
+		effortFloors: { "deepseek-v4.1-flash": "high" },
+		coldStartModels: { "muse-ember-1.1": ["medium", "high", "xhigh", "max"] },
+	},
+};
+
+const [onboardingPath] = process.argv.slice(2);
+if (!onboardingPath || !fs.existsSync(onboardingPath)) {
+	console.log("gentle-ai-bootstrap: no onboarding file to pin; skipping");
+	process.exit(0);
+}
+
+let onboarding;
+try {
+	onboarding = JSON.parse(fs.readFileSync(onboardingPath, "utf8"));
+} catch (error) {
+	// A truncated/corrupt file must never abort activation: skip pinning and
+	// leave the owner's file untouched (same posture as merge-pi-models.mjs).
+	console.error(`gentle-ai-bootstrap: ignorando onboarding inválido en ${onboardingPath}: ${error.message}`);
+	process.exit(0);
+}
+if (!onboarding || typeof onboarding !== "object" || Array.isArray(onboarding) ||
+    !onboarding.providers || typeof onboarding.providers !== "object") {
+	console.log("gentle-ai-bootstrap: onboarding without providers; skipping");
+	process.exit(0);
+}
+
+const before = JSON.stringify(onboarding);
+let pinnedAny = false;
+for (const [provider, pins] of Object.entries(PINS)) {
+	const entry = onboarding.providers[provider];
+	if (!entry || typeof entry !== "object") continue;
+	pinnedAny = true;
+	for (const [field, value] of Object.entries(pins)) {
+		if (value && typeof value === "object" && !Array.isArray(value)) {
+			entry[field] = { ...(entry[field] ?? {}), ...value };
+		} else {
+			entry[field] = value;
+		}
+	}
+}
+if (!pinnedAny) {
+	console.log("gentle-ai-bootstrap: no pinned providers present yet; skipping");
+	process.exit(0);
+}
+if (JSON.stringify(onboarding) === before) {
+	console.log("gentle-ai-bootstrap: onboarding pins already applied");
+	process.exit(0);
+}
+
+// Preserve the file's existing key order: loon-routing owns this JSON and
+// re-sorting on every activation would churn its diffs for no semantic gain.
+const next = `${JSON.stringify(onboarding, null, 2)}\n`;
+// Write through the real path so a symlinked onboarding file keeps pointing
+// at its target instead of being silently replaced by a regular file.
+const targetPath = fs.realpathSync(onboardingPath);
+const mode = fs.statSync(targetPath).mode & 0o777;
+const temporary = `${targetPath}.nix-tmp-${process.pid}`;
+fs.writeFileSync(temporary, next, { mode });
+fs.renameSync(temporary, targetPath);
+fs.chmodSync(targetPath, mode);
+console.log("gentle-ai-bootstrap: onboarding pins applied");
