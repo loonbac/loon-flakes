@@ -63,6 +63,10 @@ let
     "npm:pi-discord-activity"
     "npm:pi-web-access"
     "npm:pi-btw"
+    # Control de escritorio para agentes (tools nativas perezosas sobre su
+    # MCP). Los bytes son mutables de npm; Nix solo declara la presencia y
+    # las piezas de sistema viven en modules/programs/computer-use.
+    "npm:@avifen/computer-use-linux"
     "npm:pi-commandcode-provider"
     "npm:pi-secrets"
     # Loaded from the local working checkout (not the git clone in the store)
@@ -82,6 +86,7 @@ let
     "gentle-engram"
     "pi-web-access"
     "pi-btw"
+    "@avifen/computer-use-linux"
     "pi-commandcode-provider"
     "pi-secrets"
     "pi-night-shift"
@@ -695,6 +700,7 @@ writeShellApplication {
     install_missing_package pi-discord-activity npm:pi-discord-activity
     install_missing_package pi-web-access npm:pi-web-access
     install_missing_package pi-btw npm:pi-btw
+    install_missing_package @avifen/computer-use-linux npm:@avifen/computer-use-linux
 
     desired_core_source() {
       node -e '

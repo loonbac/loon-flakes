@@ -22,6 +22,7 @@
     ./hyprlock
     ./gentle-ai
     ./pi-ssh-clipboard
+    ./computer-use
     ./pear-desktop
     ./ytm-rs
     ./anydesk
