@@ -36,7 +36,7 @@ pkgs.writeShellScriptBin "mpvpaper-wallpaper" ''
       printf '%s\n' "$name" > "$HOME/.config/mpvpaper/current.txt"
       ${accent-wallpaper}/bin/accent-wallpaper from "$vid" >/dev/null 2>&1 || true
       ensure_daemon
-      exec ${pkgs.coreutils}/bin/timeout 15 "$HYPEREMIA" set "$vid" fade
+      exec ${pkgs.coreutils}/bin/timeout 15 "$HYPEREMIA" set "$vid" random
       ;;
     pause)
       exec "$HYPEREMIA" pause "''${2:-manual}"

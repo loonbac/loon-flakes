@@ -54,7 +54,7 @@ pkgs.writeShellScriptBin "niri-backdrop" ''
   # `stop` lo cierra por su exe exacto.
   ensure_daemon() {
     if ! "$HYPEREMIA" status >/dev/null 2>&1; then
-      setsid "$HYPEREMIA" --image "$IMG" --effect fade --duration-ms 1500 >/dev/null 2>&1 &
+      setsid "$HYPEREMIA" --image "$IMG" --effect random --duration-ms 1500 >/dev/null 2>&1 &
       # Espera a que el socket responda (máx ~2s).
       for _ in $(seq 1 20); do
         "$HYPEREMIA" status >/dev/null 2>&1 && break
@@ -63,7 +63,7 @@ pkgs.writeShellScriptBin "niri-backdrop" ''
     fi
   }
 
-  # Aplica la imagen con transición animada (fade suave).
+  # Aplica la imagen con transición animada (efecto random en cada cambio).
   apply_wallpaper() {
     ensure_daemon
     if [ "$GENERATE_ACCENT" = true ]; then
@@ -78,7 +78,7 @@ pkgs.writeShellScriptBin "niri-backdrop" ''
       fi
     fi
     "$HYPEREMIA" duration 1500 >/dev/null 2>&1 || true
-    "$HYPEREMIA" set "$IMG" fade >/dev/null 2>&1 ||
+    "$HYPEREMIA" set "$IMG" random >/dev/null 2>&1 ||
       echo "niri-backdrop: hyperemia set fallo para $IMG" >&2
   }
 

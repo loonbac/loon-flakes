@@ -18,7 +18,7 @@ let
       vid=$(find "$dir" -maxdepth 1 -type f \( -iname '*.mp4' -o -iname '*.webm' -o -iname '*.mkv' -o -iname '*.mov' \) | sort | head -1)
     fi
     [ -n "$vid" ] || exit 0
-    exec ${hyperemia}/bin/hyperemia --image "$vid" --effect fade --duration-ms 1500
+    exec ${hyperemia}/bin/hyperemia --image "$vid" --effect random --duration-ms 1500
   '';
   wallpaper1080p = pkgs.callPackage ../../../pkgs/wallpaper-1080p { };
   # En un host con NVIDIA la barra debe ver solo el vendor de EGL de NVIDIA. El
