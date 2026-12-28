@@ -60,9 +60,15 @@
       url = "github:loonbac/ressy-clips";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    # Hyperemia: daemon de wallpaper (Blood + Rust minimo) del fondo estatico;
+    # reemplaza a awww en niri-backdrop. Canal movil por rama del repo propio:
+    # se avanza con `nix flake update hyperemia` (input nombrado).
+    hyperemia = {
+      url = "github:loonbac/Hyperemia?ref=wallpaper-daemon";
+    };
   };
 
-  outputs = { self, nixpkgs, port, loon-launch, antigravity-nix, nix-flatpak, helium-browser, luciole, oneclient, ressy-clips }:
+  outputs = { self, nixpkgs, port, loon-launch, antigravity-nix, nix-flatpak, helium-browser, luciole, oneclient, ressy-clips, hyperemia }:
     let
       system = "x86_64-linux";
       lib = nixpkgs.lib;
@@ -121,6 +127,8 @@
           # PORT llega como paquete ya resuelto: el modulo no debe conocer
           # inputs del flake ni llamar a getFlake, que exigiria --impure.
           port = port.packages.${system}.default;
+          # Hyperemia (daemon de wallpaper) llega ya empaquetado por su flake.
+          hyperemia = hyperemia.packages.${system}.hyperemia;
           # ressy-clips llega ya empaquetado por su flake (wrapper con deps).
           ressyClips = ressy-clips.packages.${system}.default;
           # OneClient llega ya empaquetado por el flake de upstream (AppImage
@@ -238,6 +246,7 @@
           mpvpaper-wallpaper = self.packages.${system}.mpvpaper-wallpaper.tests.focused;
           moonlight-power = (pkgs.callPackage ./pkgs/moonlight-power {
             inherit loonLaunch;
+            hyperemia = hyperemia.packages.${system}.hyperemia;
           }).tests.focused;
           laptop-power-profile = (pkgs.callPackage ./pkgs/laptop-power-profile { }).tests.focused;
           host-health = (pkgs.callPackage ./pkgs/host-health { }).tests.focused;

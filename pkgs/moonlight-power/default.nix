@@ -8,10 +8,13 @@
   }
 , niriBackdrop ? pkgs.callPackage ../niri-backdrop {
     accent-wallpaper = accentWallpaper;
+    inherit hyperemia;
   }
 , screenBrightness ? pkgs.callPackage ../screen-brightness { }
 # Requerido: el launcher vive en su propio flake, no en pkgs/ de este repo.
 , loonLaunch
+# Requerido: Hyperemia (fondo estatico) tambien vive en su propio flake.
+, hyperemia
 }:
 
 let
