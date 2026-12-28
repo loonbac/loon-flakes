@@ -74,9 +74,7 @@ hotkey-overlay {
 
 // Sin atajos por defecto: solo los binds explícitos de aquí.
 
-// Lanza el fondo animado al iniciar la sesión (usa el video seteado o el único).
-spawn-at-startup "mpvpaper-wallpaper"
-// Lanza el fondo estático del backdrop (imagen, fondo de todo).
+// Lanza el fondo estatico del backdrop (Hyperemia; unico fondo, sin video animado encima).
 spawn-at-startup "niri-backdrop"
 // Los procesos persistentes (Quickshell, SwayNC, automontaje, portapapeles,
 // loon-launch e Hypridle) son servicios systemd de usuario supervisados en
@@ -236,20 +234,11 @@ window-rule {
     }
 }
 
-// mpvpaper: el video va en la capa background de CADA workspace (animado,
-// se mueve con los workspaces). El fondo estático de todo (backdrop) lo pone
-// niri-backdrop con Hyperemia (que sí ignora exclusive zones).
-// OJO: no usar place-within-backdrop aquí — mpvpaper manda exclusive_zone(-1),
-// no califica para el backdrop, y además congelaría el video (issue #4038).
-//
-// niri-backdrop: el fondo estático del backdrop (daemon Hyperemia con
-// namespace "loon:blood-wallpaper"). place-within-backdrop lo mueve al
-// backdrop (fondo de todo).
-layer-rule {
-    match namespace="^loon:blood-wallpaper$"
-
-    place-within-backdrop true
-}
+// Fondo estatico: lo pone niri-backdrop con el daemon Hyperemia (namespace
+// fijo "loon:blood-wallpaper") en la capa Background a pantalla completa.
+// SIN place-within-backdrop a proposito: el backdrop de niri excluye el area
+// que la barra reserva arriba y dejaba esa franja en negro detras de la barra
+// (el video de mpvpaper, retirado, la tapaba con exclusive_zone(-1)).
 
 // Color de acento dinámico: lo escribe accent-wallpaper (script del flake)
 // con el color más llamativo del video de wallpaper. Va AL FINAL (después

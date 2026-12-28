@@ -7,12 +7,6 @@
 let
   accentWallpaper = pkgs.callPackage ../../../pkgs/accent-wallpaper { };
   wallpaper1080p = pkgs.callPackage ../../../pkgs/wallpaper-1080p { };
-  mpvpaperWallpaper = pkgs.callPackage ../../../pkgs/mpvpaper-wallpaper {
-    accent-wallpaper = accentWallpaper;
-  };
-  wallpaperVisibility = pkgs.callPackage ../../../pkgs/niri-wallpaper-visibility {
-    inherit mpvpaperWallpaper;
-  };
   # En un host con NVIDIA la barra debe ver solo el vendor de EGL de NVIDIA. El
   # directorio compartido del sistema trae tambien el de mesa: cargarlo mete
   # libgallium y libLLVM (~100 MB de PSS) aunque la barra renderice en la GPU.
@@ -77,15 +71,6 @@ in
     description = "Launcher persistente de la sesión Niri";
     serviceConfig = resilientService // {
       ExecStart = "${loonLaunch}/bin/loon-launch";
-    };
-  };
-
-  systemd.user.services.niri-wallpaper-visibility = sessionUnit // {
-    description = "Pausa el wallpaper animado detrás de ventanas opacas";
-    serviceConfig = resilientService // {
-      ExecStart = "${wallpaperVisibility}/bin/niri-wallpaper-visibility";
-      ExecStopPost = "${mpvpaperWallpaper}/bin/mpvpaper-wallpaper resume opaque-window";
-      Restart = "always";
     };
   };
 
