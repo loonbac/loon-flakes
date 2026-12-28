@@ -194,6 +194,12 @@ in
     })
     # Daemon de wallpaper estatico con transiciones (usado por niri-backdrop).
     hyperemia
+    # Shim mpvpaper-wallpaper sobre hyperemia-video: el picker de loon-launch
+    # sigue llamando ese nombre para los videos animados.
+    (pkgs.callPackage ../../pkgs/hyperemia-video-shim {
+      accent-wallpaper = accentWallpaper;
+      inherit hyperemia;
+    })
     # Prompt personalizado para fish (oh-my-posh).
     oh-my-posh
     # Portapapeles Wayland persistente: sin esto, el contenido se pierde al
