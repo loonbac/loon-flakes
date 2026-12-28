@@ -35,6 +35,16 @@ const PINS = {
 	},
 };
 
+// Top-level served-build declarations, merged key-wise (never clobbering
+// entries loon-routing owns). Both flash generations resolve to the same
+// canonical model but are served as the 1017 build, so routerplus and
+// fireworks 1214 routes are measured on the same build as opencode-go's
+// deepseek-v4.1-flash instead of sitting in MEASURED_PLAUSIBLE.
+const DECLARED_SERVED_BUILDS = {
+	"deepseek-v4-1-flash": "deepseek-v4-1-flash-1017",
+	"deepseek-v4-1-flash-1214": "deepseek-v4-1-flash-1017",
+};
+
 const [onboardingPath] = process.argv.slice(2);
 if (!onboardingPath || !fs.existsSync(onboardingPath)) {
 	console.log("gentle-ai-bootstrap: no onboarding file to pin; skipping");
@@ -58,6 +68,16 @@ if (!onboarding || typeof onboarding !== "object" || Array.isArray(onboarding) |
 
 const before = JSON.stringify(onboarding);
 let pinnedAny = false;
+const declared = (onboarding.declaredServedBuilds && typeof onboarding.declaredServedBuilds === "object" && !Array.isArray(onboarding.declaredServedBuilds))
+	? onboarding.declaredServedBuilds
+	: {};
+for (const [key, value] of Object.entries(DECLARED_SERVED_BUILDS)) {
+	if (declared[key] !== value) {
+		declared[key] = value;
+		pinnedAny = true;
+	}
+}
+onboarding.declaredServedBuilds = declared;
 for (const [provider, pins] of Object.entries(PINS)) {
 	const entry = onboarding.providers[provider];
 	if (!entry || typeof entry !== "object") continue;
