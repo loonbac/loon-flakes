@@ -13,6 +13,19 @@ pkgs.writeShellScriptBin "mpvpaper-wallpaper" ''
   HYPEREMIA="${hyperemia}/bin/hyperemia"
   VIDEOS="$HOME/Videos/Wallpapers"
 
+  # El daemon de video se cuelga tras un rato (loop de present que no
+  # responde IPC; visto en vivo con minutos de CPU en spin). Si no responde
+  # a status en 3s, se reinicia el servicio y se reintenta una vez.
+  ensure_daemon() {
+    if ! timeout 3 "$HYPEREMIA" status >/dev/null 2>&1; then
+      ${pkgs.systemd}/bin/systemctl --user restart hyperemia-video.service >/dev/null 2>&1 || true
+      for _ in $(seq 1 20); do
+        timeout 3 "$HYPEREMIA" status >/dev/null 2>&1 && break
+        sleep 0.25
+      done
+    fi
+  }
+
   case "''${1:-}" in
     set)
       name="''${2:-}"
@@ -22,7 +35,8 @@ pkgs.writeShellScriptBin "mpvpaper-wallpaper" ''
       mkdir -p "$HOME/.config/mpvpaper"
       printf '%s\n' "$name" > "$HOME/.config/mpvpaper/current.txt"
       ${accent-wallpaper}/bin/accent-wallpaper from "$vid" >/dev/null 2>&1 || true
-      exec "$HYPEREMIA" set "$vid" fade
+      ensure_daemon
+      exec ${pkgs.coreutils}/bin/timeout 15 "$HYPEREMIA" set "$vid" fade
       ;;
     pause)
       exec "$HYPEREMIA" pause "''${2:-manual}"
