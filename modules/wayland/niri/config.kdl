@@ -74,8 +74,8 @@ hotkey-overlay {
 
 // Sin atajos por defecto: solo los binds explícitos de aquí.
 
-// Lanza el fondo animado al iniciar la sesión (usa el video seteado o el único).
-spawn-at-startup "mpvpaper-wallpaper"
+// El fondo animado (video) lo pone el servicio hyperemia-video (capa
+// Background); aqui no se lanza nada porque systemd lo supervisa.
 // Lanza el fondo estático del backdrop (imagen, fondo de todo).
 spawn-at-startup "niri-backdrop"
 // Los procesos persistentes (Quickshell, SwayNC, automontaje, portapapeles,
