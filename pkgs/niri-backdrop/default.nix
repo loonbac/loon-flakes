@@ -54,7 +54,7 @@ pkgs.writeShellScriptBin "niri-backdrop" ''
   # `stop` lo cierra por su exe exacto.
   ensure_daemon() {
     if ! "$HYPEREMIA" status >/dev/null 2>&1; then
-      setsid "$HYPEREMIA" --image "$IMG" --effect random --duration-ms 1500 >/dev/null 2>&1 &
+      setsid "$HYPEREMIA" --image "$IMG" --effect random --duration-ms 1500 --fps 60 >/dev/null 2>&1 &
       # Espera a que el socket responda (máx ~2s).
       for _ in $(seq 1 20); do
         "$HYPEREMIA" status >/dev/null 2>&1 && break
@@ -78,14 +78,17 @@ pkgs.writeShellScriptBin "niri-backdrop" ''
       fi
     fi
     "$HYPEREMIA" duration 1500 >/dev/null 2>&1 || true
+    "$HYPEREMIA" fps 60 >/dev/null 2>&1 || true
     "$HYPEREMIA" set "$IMG" random >/dev/null 2>&1 ||
       echo "niri-backdrop: hyperemia set fallo para $IMG" >&2
   }
 
   stop_backdrop() {
-    # El daemon no tiene comando stop por IPC: se cierra por su exe exacto
-    # (con --image en la linea, como lo lanza ensure_daemon).
-    pkill -f '[b]in/hyperemia --image' >/dev/null 2>&1 || true
+    # El daemon no tiene comando stop por IPC: se cierra solo al dueno del
+    # socket estatico (fuser), nunca por patron --image: ese patron tambien
+    # mataria la instancia de video (hyperemia-video.service).
+    sock="''${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/hyperemia.sock"
+    [ -S "$sock" ] && ${pkgs.psmisc}/bin/fuser -k "$sock" >/dev/null 2>&1 || true
   }
 
   case "''${1:-}" in
