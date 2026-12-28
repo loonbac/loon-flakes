@@ -178,8 +178,6 @@ in
         # Alertas de batería baja crítica (<=10%)
         libnotify
         (pkgs.callPackage ../../pkgs/battery-notify { })
-    # Fondo de pantalla animado (video en loop detrás de las ventanas).
-    mpvpaper
     vlc
     # Acento dinámico: extrae el color del wallpaper para niri/loon-bar.
     accentWallpaper
@@ -189,10 +187,6 @@ in
     (pkgs.callPackage ../../pkgs/karaoke-separator { })
     imagemagick
     # Script para gestionar el fondo animado (Super+B en niri).
-    # Script para gestionar el fondo animado (Super+B en niri).
-    (pkgs.callPackage ../../pkgs/mpvpaper-wallpaper {
-      accent-wallpaper = accentWallpaper;
-    })
     # Script para el fondo estático del backdrop (Hyperemia, transiciones animadas).
     (pkgs.callPackage ../../pkgs/niri-backdrop {
       accent-wallpaper = accentWallpaper;
@@ -200,6 +194,12 @@ in
     })
     # Daemon de wallpaper estatico con transiciones (usado por niri-backdrop).
     hyperemia
+    # Shim mpvpaper-wallpaper sobre hyperemia-video: el picker de loon-launch
+    # sigue llamando ese nombre para los videos animados.
+    (pkgs.callPackage ../../pkgs/hyperemia-video-shim {
+      accent-wallpaper = accentWallpaper;
+      inherit hyperemia;
+    })
     # Prompt personalizado para fish (oh-my-posh).
     oh-my-posh
     # Portapapeles Wayland persistente: sin esto, el contenido se pierde al

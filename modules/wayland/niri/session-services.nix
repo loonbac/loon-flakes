@@ -2,16 +2,24 @@
 #
 # No se lanzan desde `spawn-at-startup`: systemd los supervisa, evita
 # duplicados, los reinicia tras un fallo y los detiene junto con la sesión.
-{ config, lib, pkgs, loonLaunch, ... }:
+{ config, lib, pkgs, loonLaunch, hyperemia, ... }:
 
 let
   accentWallpaper = pkgs.callPackage ../../../pkgs/accent-wallpaper { };
-  mpvpaperWallpaper = pkgs.callPackage ../../../pkgs/mpvpaper-wallpaper {
-    accent-wallpaper = accentWallpaper;
-  };
-  wallpaperVisibility = pkgs.callPackage ../../../pkgs/niri-wallpaper-visibility {
-    inherit mpvpaperWallpaper;
-  };
+  hyperemiaVideoStart = pkgs.writeShellScriptBin "hyperemia-video-start" ''
+    vid=""
+    state="$HOME/.config/mpvpaper/current.txt"
+    dir="$HOME/Videos/Wallpapers"
+    if [ -f "$state" ]; then
+      cand="$dir/$(cat "$state")"
+      [ -f "$cand" ] && vid="$cand"
+    fi
+    if [ -z "$vid" ]; then
+      vid=$(find "$dir" -maxdepth 1 -type f \( -iname '*.mp4' -o -iname '*.webm' -o -iname '*.mkv' -o -iname '*.mov' \) | sort | head -1)
+    fi
+    [ -n "$vid" ] || exit 0
+    exec ${hyperemia}/bin/hyperemia --image "$vid" --effect fade --duration-ms 1500
+  '';
   wallpaper1080p = pkgs.callPackage ../../../pkgs/wallpaper-1080p { };
   # En un host con NVIDIA la barra debe ver solo el vendor de EGL de NVIDIA. El
   # directorio compartido del sistema trae tambien el de mesa: cargarlo mete
@@ -80,12 +88,17 @@ in
     };
   };
 
-  systemd.user.services.niri-wallpaper-visibility = sessionUnit // {
-    description = "Pausa el wallpaper animado detrás de ventanas opacas";
+  # Fondo animado (video) en la capa Background, encima del estatico del
+  # backdrop: instancia Hyperemia separada (namespace/socket propios). El
+  # video sale del state de mpvpaper (current.txt) o el primero de la carpeta.
+  systemd.user.services.hyperemia-video = sessionUnit // {
+    description = "Fondo animado (video) Hyperemia en capa Background";
     serviceConfig = resilientService // {
-      ExecStart = "${wallpaperVisibility}/bin/niri-wallpaper-visibility";
-      ExecStopPost = "${mpvpaperWallpaper}/bin/mpvpaper-wallpaper resume opaque-window";
-      Restart = "always";
+      Environment = resilientService.Environment ++ [
+        "HYPEREMIA_NAMESPACE=loon:blood-video"
+        "HYPEREMIA_SOCKET=%t/hyperemia-video.sock"
+      ];
+      ExecStart = "${hyperemiaVideoStart}/bin/hyperemia-video-start";
     };
   };
 
