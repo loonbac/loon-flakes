@@ -65,11 +65,11 @@
         "nixpkgs": "nixpkgs"
       },
       "locked": {
-        "lastModified": 1798482508,
-        "narHash": "sha256-2kkMKYiTa4Gqgbr1z+OnErPg2hu6AwCiWlDsBw08Qhw=",
+        "lastModified": 1798487679,
+        "narHash": "sha256-8qVNjPRSSAfxPexnE4PQo064hGGWDO30xPXNx7NvJ9Y=",
         "owner": "loonbac",
         "repo": "Hyperemia",
-        "rev": "c9f92fd8f6fc3f076df639f01ca764fbe23974f7",
+        "rev": "0a86f08f0032788afaa81de4468d135b39aa87e4",
         "type": "github"
       },
       "original": {
