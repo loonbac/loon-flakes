@@ -3,11 +3,11 @@
 # en el overview y a través de ventanas transparentes con xray).
 # Atrás del video animado de cada workspace, este pone una imagen fija.
 #
-# Usa awww (en vez de swaybg) para tener transiciones animadas al
-# cambiar: fade, wipe, circle, grow, etc. El daemon corre con namespace
-# "wallpaper" para que el layer-rule de niri (place-within-backdrop) lo
-# mueva al backdrop. OJO: en nixpkgs 26.05 el paquete expone binarios
-# "awww"/"awww-daemon" (fork de swww).
+# Usa Hyperemia (Blood + Rust minimo, flake propio) para tener
+# transiciones animadas al cambiar: fade, wipe, disc, grow, stripes,
+# wave, honeycomb. El daemon es un solo binario (daemon + cliente IPC);
+# corre con namespace fijo "loon:blood-wallpaper" para que el layer-rule
+# de niri (place-within-backdrop) lo mueva al backdrop.
 #
 # Uso:
 #   niri-backdrop                  # pone la imagen seteada (o la primera de la carpeta)
@@ -15,7 +15,7 @@
 #   niri-backdrop pick             # abre fuzzel para elegir el fondo (con transición)
 #   niri-backdrop next             # siguiente imagen de la carpeta (cíclico)
 #   niri-backdrop stop             # detiene el fondo del backdrop
-{ pkgs, lib, accent-wallpaper }:
+{ pkgs, lib, accent-wallpaper, hyperemia }:
 
 let
   wallpapersDir = "$HOME/Pictures/Wallpaper";
@@ -27,8 +27,7 @@ pkgs.writeShellScriptBin "niri-backdrop" ''
   DIR="${wallpapersDir}"
   VIDEO_DIR="$HOME/Videos/Wallpapers"
   STATE="${stateFile}"
-  AWWW="${pkgs.awww}/bin/awww"
-  AWWW_DAEMON="${pkgs.awww}/bin/awww-daemon"
+  HYPEREMIA="${hyperemia}/bin/hyperemia"
   FUZZEL="${pkgs.fuzzel}/bin/fuzzel"
   ACCENT_WALLPAPER="${accent-wallpaper}/bin/accent-wallpaper"
   IMG=""
@@ -50,13 +49,15 @@ pkgs.writeShellScriptBin "niri-backdrop" ''
     find "$VIDEO_DIR" -maxdepth 1 -type f \( -iname '*.mp4' -o -iname '*.webm' -o -iname '*.mkv' -o -iname '*.mov' -o -iname '*.gif' \) -print -quit 2>/dev/null | grep -q .
   }
 
-  # Levanta el daemon de awww con namespace "wallpaper" si no está corriendo.
+  # Levanta el daemon de Hyperemia si no responde por IPC. Quien lo posee es
+  # el proceso desacoplado de aqui (mismo patron que el viejo awww-daemon);
+  # `stop` lo cierra por su exe exacto.
   ensure_daemon() {
-    if ! "$AWWW" query --namespace wallpaper >/dev/null 2>&1; then
-      setsid "$AWWW_DAEMON" --namespace wallpaper >/dev/null 2>&1 &
-      # Espera a que el socket exista (máx ~2s).
+    if ! "$HYPEREMIA" status >/dev/null 2>&1; then
+      setsid "$HYPEREMIA" --image "$IMG" --effect fade --duration-ms 1500 >/dev/null 2>&1 &
+      # Espera a que el socket responda (máx ~2s).
       for _ in $(seq 1 20); do
-        "$AWWW" query --namespace wallpaper >/dev/null 2>&1 && break
+        "$HYPEREMIA" status >/dev/null 2>&1 && break
         sleep 0.1
       done
     fi
@@ -76,12 +77,15 @@ pkgs.writeShellScriptBin "niri-backdrop" ''
         echo "niri-backdrop: no se pudo preparar la paleta; se conserva la anterior" >&2
       fi
     fi
-    "$AWWW" img --namespace wallpaper --transition-type fade --transition-duration 1.5 \
-      --resize fit "$IMG" >/dev/null 2>&1 || true
+    "$HYPEREMIA" duration 1500 >/dev/null 2>&1 || true
+    "$HYPEREMIA" set "$IMG" fade >/dev/null 2>&1 ||
+      echo "niri-backdrop: hyperemia set fallo para $IMG" >&2
   }
 
   stop_backdrop() {
-    "$AWWW" kill --namespace wallpaper >/dev/null 2>&1 || true
+    # El daemon no tiene comando stop por IPC: se cierra por su exe exacto
+    # (con --image en la linea, como lo lanza ensure_daemon).
+    pkill -f '[b]in/hyperemia --image' >/dev/null 2>&1 || true
   }
 
   case "''${1:-}" in

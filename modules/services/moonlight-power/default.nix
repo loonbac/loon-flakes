@@ -1,10 +1,10 @@
 # This module has no wantedBy target.  Moonlight power mode is opt-in per
 # session and must never be turned on by login, logout, or reboot.
-{ config, lib, pkgs, loonLaunch, ... }:
+{ config, lib, pkgs, loonLaunch, hyperemia, ... }:
 
 let
   moonlightPower = pkgs.callPackage ../../../pkgs/moonlight-power {
-    inherit loonLaunch;
+    inherit loonLaunch hyperemia;
   };
   systemctl = "${pkgs.systemd}/bin/systemctl";
 in

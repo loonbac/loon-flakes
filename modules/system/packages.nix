@@ -1,7 +1,7 @@
 # Módulo "system/packages": catálogo de paquetes instalados a nivel de sistema
 # y los runtimes de desarrollo que consumen. No define configuración del
 # sistema: solo qué software global está disponible.
-{ lib, pkgs, helium-browser, antigravity-cli, antigravity-ide, port, loonLaunch, ressyClips, ... }:
+{ lib, pkgs, helium-browser, antigravity-cli, antigravity-ide, port, loonLaunch, ressyClips, hyperemia, ... }:
 let
   accentWallpaper = pkgs.callPackage ../../pkgs/accent-wallpaper { };
 
@@ -192,12 +192,13 @@ in
     (pkgs.callPackage ../../pkgs/mpvpaper-wallpaper {
       accent-wallpaper = accentWallpaper;
     })
-    # Script para el fondo estático del backdrop (awww, transiciones animadas).
+    # Script para el fondo estático del backdrop (Hyperemia, transiciones animadas).
     (pkgs.callPackage ../../pkgs/niri-backdrop {
       accent-wallpaper = accentWallpaper;
+      inherit hyperemia;
     })
-    # Daemon de wallpapers con transiciones animadas (usado por niri-backdrop).
-    awww
+    # Daemon de wallpaper estatico con transiciones (usado por niri-backdrop).
+    hyperemia
     # Prompt personalizado para fish (oh-my-posh).
     oh-my-posh
     # Portapapeles Wayland persistente: sin esto, el contenido se pierde al

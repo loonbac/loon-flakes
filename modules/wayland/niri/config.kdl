@@ -108,7 +108,7 @@ binds {
     // imágenes (backdrop) con miniaturas, en el launcher custom.
     Super+B { spawn "loon-launch" "wallpapers"; }
 
-    // Elegir solo el fondo estático del backdrop (fuzzel + awww, transición).
+    // Elegir solo el fondo estático del backdrop (fuzzel + Hyperemia, transición).
     Super+Shift+B { spawn "niri-backdrop" "pick"; }
 
     // Siguiente fondo estático (cíclico) con Super+Shift+N.
@@ -238,15 +238,15 @@ window-rule {
 
 // mpvpaper: el video va en la capa background de CADA workspace (animado,
 // se mueve con los workspaces). El fondo estático de todo (backdrop) lo pone
-// niri-backdrop con awww/swww (que sí ignora exclusive zones).
+// niri-backdrop con Hyperemia (que sí ignora exclusive zones).
 // OJO: no usar place-within-backdrop aquí — mpvpaper manda exclusive_zone(-1),
 // no califica para el backdrop, y además congelaría el video (issue #4038).
 //
-// niri-backdrop: el fondo estático del backdrop (awww-daemon con namespace
-// "wallpaper" -> app-id "awww-daemonwallpaper"). place-within-backdrop lo
-// mueve al backdrop (fondo de todo).
+// niri-backdrop: el fondo estático del backdrop (daemon Hyperemia con
+// namespace "loon:blood-wallpaper"). place-within-backdrop lo mueve al
+// backdrop (fondo de todo).
 layer-rule {
-    match namespace="^awww-daemonwallpaper$"
+    match namespace="^loon:blood-wallpaper$"
 
     place-within-backdrop true
 }
