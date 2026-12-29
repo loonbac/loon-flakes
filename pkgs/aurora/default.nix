@@ -89,11 +89,11 @@ in
 
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "aurora";
-  version = "1.0.0-rc7";
+  version = "1.0.0-rc8";
 
   src = fetchurl {
     url = "https://github.com/mollie2999/Aurora/releases/download/v${finalAttrs.version}/Aurora-Linux-x86_64.tar.gz";
-    hash = "sha256-jZb9HPmmue3nzPZSJV5RoIuXq4vnMG35SeFEXpvdXOY=";
+    hash = "sha256-T/CVF9Hz1vLpNtROGToIYGlOrdurUovUNzy/uHktiQI=";
   };
 
   # El tarball trae el directorio Aurora-Linux-x86_64/.
