@@ -8,6 +8,10 @@ import fs from "node:fs";
 // A missing file is a no-op: loon-routing owns creating it.
 const PINS = {
 	fireworks: {
+		// Nexus plan ended (402 billing_error, 2026-12-29): keep fireworks out
+		// of routing until renewed. The rest of this pin stays intact so
+		// re-enabling is flipping this one field back.
+		enabled: false,
 		billing: "SUBSCRIPTION",
 		noHardQuotaWindow: true,
 		// No cold start below the effort floor: every fireworks router model
