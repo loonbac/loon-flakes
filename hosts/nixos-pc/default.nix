@@ -19,6 +19,7 @@
     ./creator.nix
     ./mdm-respaldo.nix
     ./virtualisation.nix
+    ./pi-session-sync.nix
   ];
 
   networking.hostName = "nixos-pc";
