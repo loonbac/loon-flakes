@@ -20,7 +20,10 @@
 
 {
   services.github-runners.mdm-estudiante = {
-    enable = true;
+    # Retirado 2026-12-30: sin GitHub Actions en los 3 repos (gate unico
+    # ci/ci-local con atestacion firmada, ADR-032 en mdm-gestor) y canal de
+    # actualizaciones propio en UNMSM. Aplicar con nixos-rebuild en loon-laptop.
+    enable = false;
     url = "https://github.com/Korosoft-Team/mdm-estudiante";
     name = "loon-laptop";
     tokenFile = "${config.loon.home}/.config/github-runners/mdm-estudiante.token";
