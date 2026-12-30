@@ -15,7 +15,7 @@
 # fijados los mueve `nixos-updates apps-apply` en `rebuild update`
 # (`pkgs/nixos-updates/apps.json`). Nota: upstream tiene un commit posterior
 # al tag 0.2.4 que solo dice «Add maintenance note»; el tag es la referencia.
-stdenv.mkDerivation (finalAttrs: {
+stdenv.mkDerivation (_finalAttrs: {
   pname = "obs-pwvideo";
   version = "0.2.4";
 

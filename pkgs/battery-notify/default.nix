@@ -1,6 +1,6 @@
 # Paquete "battery-notify": daemon ligero que vigila el nivel de batería y emite
 # alertas periódicas críticas cada 1 minuto cuando la batería baja al 10% o menos.
-{ pkgs, lib }:
+{ pkgs }:
 
 pkgs.writeShellScriptBin "battery-notify" ''
   set -eu

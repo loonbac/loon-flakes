@@ -7,7 +7,7 @@
 #   rebuild dry        # prueba sin aplicar
 #   rebuild update     # actualiza y prepara el próximo arranque con boot (conserva boot sin switch)
 #   rebuild update force  # actualiza aunque falten binarios publicados
-{ pkgs, lib }:
+{ pkgs }:
 
 let
   nixosUpdates = pkgs.callPackage ../nixos-updates { };

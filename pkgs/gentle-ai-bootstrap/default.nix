@@ -10,8 +10,6 @@
 , nodejs
 , pnpm
 , go
-, libnotify
-, pipewire
 , piCompactionThreshold
 , piLauncher
 , gentleAiLauncher

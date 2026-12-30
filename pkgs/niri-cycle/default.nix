@@ -8,7 +8,7 @@
 # Uso:
 #   niri-cycle left   # columna anterior, con wrap
 #   niri-cycle right  # columna siguiente, con wrap
-{ pkgs, lib }:
+{ pkgs }:
 
 pkgs.writeShellScriptBin "niri-cycle" ''
   set -euo pipefail

@@ -18,7 +18,7 @@
 #   accent-wallpaper             # usa el wallpaper seteado; no-op si es estático
 #   accent-wallpaper from VIDEO  # analiza un video específico y publica
 #   accent-wallpaper from IMAGEN # no-op intencional (el estático no publica)
-{ pkgs, lib }:
+{ pkgs }:
 
 let
   wallpapersDir = "$HOME/Videos/Wallpapers";
