@@ -61,7 +61,7 @@ exactos y las trampas aprendidas en el camino.
 │   ├── cargo-target-cache/    # wrapper de `cargo`: `target/` fuera del repo (desarrollo Rust)
 │   ├── nixos-ssh/ ts-bypass/ laptop-power-profile/ moonlight-power/ ...
 │   │                          #   operación de sistema, energía y red
-│   ├── mpvpaper-wallpaper/ niri-cycle/ accent-wallpaper/ mac-plymouth/ ...
+│   ├── hyperemia-video-shim/ niri-cycle/ accent-wallpaper/ mac-plymouth/ ...
 │   │                          #   wallpaper, niri y aspecto
 │   ├── obs-*/ equibop-*/ karaoke-separator/ ...
 │   │                          #   streaming y gaming
@@ -174,7 +174,7 @@ misma razón y separar lo que tiene dueño, dependencias o ciclo de vida propios
    host necesita se declara ahí, no condicionado
    dentro de los módulos.
 6. **`pkgs/` es el catálogo de piezas reutilizables.** Una carpeta por concepto
-   con nombre semántico (`ts-bypass`, `mpvpaper-wallpaper`, `niri-cycle`);
+   con nombre semántico (`ts-bypass`, `hyperemia-video-shim`, `niri-cycle`);
    prohibido `utils/`, `helpers/`, `common/`. Compartir una pieza solo con
    consumidores reales; si solo la usa un host, puede vivir junto a su
    consumidor.
@@ -191,7 +191,7 @@ misma razón y separar lo que tiene dueño, dependencias o ciclo de vida propios
    `config.kdl` en el build), `niri validate --config`, la aserción de tmpfiles
    multilínea (`modules/default.nix`) y tests unitarios de `pkgs/`
    (pi-ssh-clipboard, equibop-voice-normalizer,
-   mpvpaper-wallpaper: motivos, procedencia y `resume`). El launcher
+   moonlight-power, laptop-power-profile). El launcher
    (`loon-launch`) trae sus propios tests en su repo. Obligatorio al
    tocar un módulo compartido: validar ambos hosts (`rebuild dry` o
    `nixos-rebuild build --flake .#<host>`). `flake.nix` ya define `checks.${system}`
@@ -425,10 +425,11 @@ y `cert` (solo claves), leído de `modules/services/openssh/ssh-auth-mode`.
   `hosts/loon-laptop/default.nix`. Nunca registrarlo en `modules/` ni en el
   agregador global.
 - **Hardware**: `pkgs/laptop-power-profile/laptop-power-profile.sh`.
-- **Sesión niri/mpvpaper**:
+- **Sesión niri/wallpaper**:
   `pkgs/laptop-power-profile/laptop-power-profile-session.sh`.
-- **Wallpaper IPC**: `mpvpaper-wallpaper pause|resume|status`; el socket vive
-  en `$XDG_RUNTIME_DIR/mpvpaper-wallpaper/mpv.sock`.
+- **Wallpaper IPC**: `mpvpaper-wallpaper` es el shim de
+  `pkgs/hyperemia-video-shim` sobre la instancia Hyperemia de video; usa su
+  socket `$XDG_RUNTIME_DIR/hyperemia-video.sock` con `pause|resume|status`.
 - **Aislamiento**: comprobar siempre ambos hosts y verificar que `nixos-pc` no
   tenga `laptop-power-profile.service` ni
   `laptop-power-profile-session.service`.
@@ -776,30 +777,14 @@ y `cert` (solo claves), leído de `modules/services/openssh/ssh-auth-mode`.
   de recarga hasta que tmpfiles cree el archivo; tras el primer arranque queda
   sembrado y no vuelve a ocurrir.
 - **Pausa de wallpaper por motivo**: el perfil AC/batería pausa con
-  `mpvpaper-wallpaper pause power-profile` y el watcher de visibilidad con
-  `opaque-window`; los motivos se apilan. `resume MOTIVO` retira solo el suyo
-  (es lo que usan esos actores); `resume` sin motivo los retira todos y es la
-  orden explícita del usuario. Toda política persistente debe nombrar su
-  motivo y usar `resume MOTIVO`, nunca `pause`/`resume` sin argumento.
-- **Cada motivo declara dueño y hora**: el marcador en
-  `$XDG_RUNTIME_DIR/mpvpaper-wallpaper/paused.d/` guarda `epoch=` y `origin=`.
-  Los actores que pueden morir pasan su pid (`pause MOTIVO pid:$$`), y
-  `reconcile` descarta los motivos cuyo dueño ya no existe: sin eso un watcher
-  que muere deja el fondo pausado para siempre. `reconcile` solo reanuda cuando
-  retiró el último motivo, y `reasons`/`status` no mutan nada: una pausa puesta
-  a mano en el socket de mpv, sin marcador, es estado válido y no se deshace.
-  Los motivos `cli` no se retiran solos. `reasons` imprime motivo, antigüedad y
-  dueño, y es la primera parada cuando el fondo se queda parado. Prueba:
-  `nix build .#mpvpaper-wallpaper.tests.focused` (incluye un servidor IPC falso
-  que comprueba qué comandos se envían y cuáles no).
+  `mpvpaper-wallpaper pause power-profile` y reanuda con
+  `mpvpaper-wallpaper resume power-profile`; ambos pasan el motivo a Hyperemia,
+  que acumula motivos y solo reanuda cuando queda ninguno. `mpvpaper-wallpaper`
+  es el shim de `pkgs/hyperemia-video-shim` sobre `hyperemia-video.sock`;
+  `resume` sin motivo retira todos los motivos. Toda política persistente debe
+  nombrar su motivo y usar `resume MOTIVO`, nunca `pause`/`resume` sin
+  argumento.
 - **`GTK_THEME` debe nombrar un tema instalado**: `Adwaita-dark` no estaba instalado y las apps GTK3 (virt-manager) caían a Adwaita claro aunque el sistema estuviera en oscuro. Ahora se instala `adw-gtk3` (`modules/programs/gtk`) y `GTK_THEME = "adw-gtk3-dark"`; además `accent-wallpaper` escribe el acento del wallpaper en `~/.config/gtk-3.0/gtk.css` (variables `accent_bg_color`/`accent_fg_color`/`accent_color` que el tema adw-gtk3 define y un gtk.css de usuario sobreescribe), con tmpfiles `d`+`f` en `modules/programs/gtk/default.nix` que crean el dir y el archivo del usuario.
-- **Ventanas transparentes y `opaque-window`**: `pkgs/niri-wallpaper-visibility`
-  pausa el fondo cuando la ventana activa de un workspace visible es opaca. La
-  lista `TRANSPARENT_APP_IDS` del watcher debe coincidir con lo que de verdad
-  deja ver el fondo: ghostty (`opacity 0.8` + `xray` en `config.kdl`) y PORT
-  (`opacity 0.85` en su `config.md`). Si la lista se queda corta, el fondo se
-  congela detrás de una terminal transparente; si sobra una app opaca, se
-  decodifica video que nadie ve.
 
 ---
 

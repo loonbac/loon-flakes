@@ -1,9 +1,11 @@
 # Política automática AC/batería exclusiva del Dell Inspiron 15 3520.
 # Este archivo solo debe importarse desde hosts/loon-laptop/default.nix.
-{ config, pkgs, ... }:
+{ config, pkgs, hyperemia, ... }:
 
 let
-  powerProfile = pkgs.callPackage ../../pkgs/laptop-power-profile { };
+  powerProfile = pkgs.callPackage ../../pkgs/laptop-power-profile {
+    inherit hyperemia;
+  };
   systemctl = "${pkgs.systemd}/bin/systemctl";
 
   triggerSessionProfile = pkgs.writeShellApplication {

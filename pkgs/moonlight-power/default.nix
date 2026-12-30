@@ -3,8 +3,9 @@
 # narrow lifecycle.
 { pkgs
 , accentWallpaper ? pkgs.callPackage ../accent-wallpaper { }
-, mpvpaperWallpaper ? pkgs.callPackage ../mpvpaper-wallpaper {
+, hyperemiaVideoShim ? pkgs.callPackage ../hyperemia-video-shim {
     accent-wallpaper = accentWallpaper;
+    inherit hyperemia;
   }
 , niriBackdrop ? pkgs.callPackage ../niri-backdrop {
     accent-wallpaper = accentWallpaper;
@@ -22,7 +23,7 @@ let
     bash coreutils findutils gawk gnugrep iw jq networkmanager procps
     systemd util-linux niri quickshell swaynotificationcenter udiskie
     wl-clipboard wl-clip-persist cliphist moonlight-qt
-    mpvpaperWallpaper niriBackdrop screenBrightness loonLaunch
+    hyperemiaVideoShim niriBackdrop screenBrightness loonLaunch hyperemia
   ];
 
   rootHelper = pkgs.writeShellApplication {

@@ -90,9 +90,9 @@ binds {
     Super+L { spawn "hyprlock"; }
     // Terminal: ghostty.
     Super+Return { spawn "ghostty"; }
-    // Fondo animado con mpvpaper: video en loop detrás de las ventanas.
+    // Fondo animado con Hyperemia: video en loop detrás de las ventanas.
     // Pon tus videos en ~/Videos/Wallpapers. Con Super+B se reproduce el
-    // video seteado (o el único). Para elegir: mpvpaper-wallpaper set NOMBRE.
+    // video seteado (o el único); el selector es loon-launch wallpapers.
     // Launcher: toggle del daemon persistente (arranca con spawn-at-startup).
     Super+Space { spawn "loon-launch"; }
     // Explorador de archivos (Nautilus) con Super+E, como en Windows.
@@ -236,11 +236,9 @@ window-rule {
     }
 }
 
-// mpvpaper: el video va en la capa background de CADA workspace (animado,
-// se mueve con los workspaces). El fondo estático de todo (backdrop) lo pone
-// niri-backdrop con Hyperemia (detras del video animado).
-// OJO: no usar place-within-backdrop para mpvpaper — manda exclusive_zone(-1),
-// no califica para el backdrop, y además congelaría el video (issue #4038).
+// Video animado: hyperemia-video.service (namespace "loon:blood-video") va en
+// la capa background de cada workspace; el fondo estático de todo (backdrop)
+// lo pone niri-backdrop con Hyperemia (detrás del video animado).
 //
 // niri-backdrop: el fondo estático del backdrop (daemon Hyperemia con
 // namespace "loon:blood-wallpaper"). place-within-backdrop lo mueve al

@@ -1,5 +1,5 @@
 # Mitad de sesión de usuario del perfil automático de loon-laptop.
-# Solo cambia el modo del panel eDP-1 y la pausa de mpvpaper.
+# Solo cambia el modo del panel eDP-1 y la pausa del video de Hyperemia.
 set +e
 
 sysfs=${LAPTOP_POWER_SYSFS_ROOT:-/sys}
@@ -50,7 +50,7 @@ wait_for_wallpaper() {
     esac
     sleep 0.2
   done
-  err "mpvpaper sigue stopped o unavailable; se omite el cambio de pausa"
+  err "el video de Hyperemia sigue stopped o unavailable; se omite el cambio de pausa"
   return 1
 }
 target_mode() {
