@@ -14,7 +14,7 @@ un archivo gigante imposible de leer.
 ├── pkgs/                              # programas propios hechos en casa
 │   ├── rebuild/                       # el comando `rebuild` para aplicar cambios
 │   ├── niri-cycle/                    # mover ventanas con salto infinito
-│   ├── mpvpaper-wallpaper/            # fondo de pantalla animado (video en loop)
+│   ├── hyperemia-video-shim/          # shim de video sobre Hyperemia (Super+B)
 │   ├── niri-backdrop/                 # fondo de pantalla fijo
 │   ├── gentle-ai-launcher/            # encuentra el Gentle AI correcto
 │   ├── engram-launcher/               # arranca Engram (memoria de Pi)
@@ -212,48 +212,29 @@ y `nix build .#loon-launch --no-link --print-out-paths`.
 En niri las ventanas se ordenan en columnas. Este script mueve la ventana a la
 columna de al lado, y si estás en el borde, salta al otro extremo (da la vuelta).
 
-### `mpvpaper-wallpaper` — fondo animado (Super+B)
+### `hyperemia-video-shim` — fondo animado con Hyperemia (Super+B)
 
-Pone un video en loop detrás de las ventanas:
+Pone un video en loop detrás de las ventanas usando el daemon Hyperemia de
+video (`hyperemia-video.service`, capa Background). El comando conserva el
+nombre `mpvpaper-wallpaper` porque `loon-launch` lo invoca desde el selector
+de fondos:
 
 ```bash
-mpvpaper-wallpaper              # reproduce el video elegido (o el primero)
+mpvpaper-wallpaper              # arranca el video elegido (o el primero)
 mpvpaper-wallpaper set NOMBRE   # elige un video de ~/Videos/Wallpapers
 mpvpaper-wallpaper list         # lista los videos disponibles
-mpvpaper-wallpaper pause [MOTIVO] [DUEÑO]  # pausa y deja el último cuadro
-mpvpaper-wallpaper resume [MOTIVO] # quita ese motivo; sin motivo los quita todos
-mpvpaper-wallpaper reasons      # qué lo tiene pausado, desde cuándo y por quién
-mpvpaper-wallpaper reconcile    # limpia pausas de procesos que ya murieron
-mpvpaper-wallpaper status       # dice si está sonando, pausado o detenido
-mpvpaper-wallpaper stop         # lo detiene
+mpvpaper-wallpaper pause [MOTIVO]   # pausa por motivo (por defecto manual)
+mpvpaper-wallpaper resume [MOTIVO]  # quita ese motivo; sin motivo los quita todos
+mpvpaper-wallpaper status       # playing, paused o stopped
+mpvpaper-wallpaper stop         # detiene el video
 ```
 
-Al cambiar de video no hay corte brusco: mantiene el anterior y funde el nuevo
-encima en 0.8 segundos.
+La pausa funciona por **motivos acumulados** en Hyperemia: el video solo se
+detiene mientras quede al menos uno. El perfil AC/batería de la laptop usa el
+motivo `power-profile`.
 
-Se inicia solo al entrar a la sesión. Su comunicación interna vive en tu carpeta
-de usuario con permisos privados; no usa `/tmp` compartido.
-
-La pausa funciona por **motivos acumulados**: el video solo se detiene mientras
-quede al menos uno. Hay dos que se ponen solos: `opaque-window` (cuando la
-ventana que miras tapa todo el fondo — las transparentes como ghostty no
-cuentan) y `power-profile` (cuando la laptop entra en ahorro de batería).
-
-Cada motivo guarda **cuándo** se puso y **quién** lo puso. `reasons` te muestra
-esas tres columnas para que una pausa olvidada no se confunda con una ventana
-tapando el fondo:
-
-```
-$ mpvpaper-wallpaper reasons
-manual	3d2h	cli
-opaque-window	12s	pid:2841 (huérfano)
-```
-
-Si el proceso dueño de un motivo muere (se reinició el observador, se mató el
-ahorro de energía a la fuerza), su motivo queda colgado y el fondo se pausa
-para siempre. `reconcile` limpia esos huérfanos, y solo reanuda si quitó el
-último. `reasons` y `status` solo informan, nunca cambian nada. Tus pausas
-manuales (`cli`) nunca se quitan solas: `resume` sin argumentos las borra todas.
+El estado del video elegido vive en `~/.config/mpvpaper/current.txt`; la
+comunicación con el daemon usa `$XDG_RUNTIME_DIR/hyperemia-video.sock`.
 
 ### `accent-wallpaper` — el color del sistema sale de tu fondo
 
@@ -685,8 +666,8 @@ dejando el resto transparente.
   y sincroniza el valor real cada 30 segundos.
 - **Programas de todas las máquinas**: git, gh, btop, fastfetch, ghostty,
   nodejs, helium-browser, equibop, fish, yazi,
-  mpvpaper/mpv, oh-my-posh, los programitas propios (niri-cycle, loon-launch,
-  rebuild, mpvpaper-wallpaper, niri-backdrop), Gentle-AI, Engram, Pi,
+  oh-my-posh, los programitas propios (niri-cycle, loon-launch,
+  rebuild, hyperemia-video-shim, niri-backdrop), Gentle-AI, Engram, Pi,
   `gentle-ai-bootstrap`, `gentle-stack-update` y herramientas de diagnóstico.
 - **Keyring**: necesario para que VS Code sincronice tus ajustes (su caja
   fuerte de secretos). Niri no lo prende solo, por eso se declara aquí.

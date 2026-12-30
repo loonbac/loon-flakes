@@ -180,9 +180,6 @@
         niri-cycle = pkgs.callPackage ./pkgs/niri-cycle { };
         accent-wallpaper = pkgs.callPackage ./pkgs/accent-wallpaper { };
         wallpaper-1080p = pkgs.callPackage ./pkgs/wallpaper-1080p { };
-        mpvpaper-wallpaper = pkgs.callPackage ./pkgs/mpvpaper-wallpaper {
-          accent-wallpaper = pkgs.callPackage ./pkgs/accent-wallpaper { };
-        };
         # Tema de cursor Win11OSX (Xcursor nativo de Linux).
         win11osx-cursor = pkgs.callPackage ./pkgs/win11osx-cursor { };
         helium-browser = helium-browser.packages.${system}.default;
@@ -243,12 +240,13 @@
         lib.genAttrs (builtins.attrNames self.nixosConfigurations) hostEvalCheck
         // {
           cargo-target-cache = cargoTargetCache.tests.focused;
-          mpvpaper-wallpaper = self.packages.${system}.mpvpaper-wallpaper.tests.focused;
           moonlight-power = (pkgs.callPackage ./pkgs/moonlight-power {
             inherit loonLaunch;
             hyperemia = hyperemia.packages.${system}.hyperemia;
           }).tests.focused;
-          laptop-power-profile = (pkgs.callPackage ./pkgs/laptop-power-profile { }).tests.focused;
+          laptop-power-profile = (pkgs.callPackage ./pkgs/laptop-power-profile {
+            hyperemia = hyperemia.packages.${system}.hyperemia;
+          }).tests.focused;
           host-health = (pkgs.callPackage ./pkgs/host-health { }).tests.focused;
           remote-launch = (pkgs.callPackage ./pkgs/remote-launch { }).tests.focused;
           # Pruebas de los scripts node que genera gentle-ai-bootstrap. El

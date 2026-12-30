@@ -1,6 +1,8 @@
 { pkgs
-, mpvpaperWallpaper ? pkgs.callPackage ../mpvpaper-wallpaper {
+, hyperemia
+, hyperemiaVideoShim ? pkgs.callPackage ../hyperemia-video-shim {
     accent-wallpaper = pkgs.callPackage ../accent-wallpaper { };
+    inherit hyperemia;
   }
 }:
 
@@ -15,7 +17,7 @@ let
 
   sessionProfile = pkgs.writeShellApplication {
     name = "laptop-power-profile-session";
-    runtimeInputs = with pkgs; [ coreutils jq niri mpvpaperWallpaper ];
+    runtimeInputs = with pkgs; [ coreutils jq niri hyperemiaVideoShim ];
     text = builtins.readFile ./laptop-power-profile-session.sh;
   };
 

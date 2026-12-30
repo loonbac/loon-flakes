@@ -21,11 +21,12 @@ systemctl=$(bin systemctl)
 if [ -n "$test_bin" ]; then sudo_cmd="$test_bin/sudo"; else sudo_cmd=/run/wrappers/bin/sudo; fi
 niri=$(bin niri)
 screen_brightness=$(bin screen-brightness)
-mpvpaper_wallpaper=$(bin mpvpaper-wallpaper)
+wallpaper_shim=$(bin mpvpaper-wallpaper)
 niri_backdrop=$(bin niri-backdrop)
-moonlight=$(bin moonlight)
-pgrep_cmd=$(bin pgrep)
+hyperemia_bin=$(bin hyperemia)
+timeout_cmd=$(bin timeout)
 setsid_cmd=$(bin setsid)
+moonlight=$(bin moonlight)
 bar_unit=quickshell.service
 swaync_unit=swaync.service
 udiskie_unit=udiskie.service
@@ -83,16 +84,14 @@ bool() {
   shift
   if "$command" "$@"; then printf true; else printf false; fi
 }
-running() { "$pgrep_cmd" -f "$1" >/dev/null 2>&1; }
 unit_active() { "$systemctl" --user is-active --quiet "$1" >/dev/null 2>&1; }
 stop_unit() { "$systemctl" --user stop "$1" >/dev/null 2>&1; }
 start_unit() { "$systemctl" --user start "$1" >/dev/null 2>&1; }
-start_if_absent() {
-  local pattern=$1
-  shift
-  running "$pattern" && return 0
-  # Do not leak the state lock into restored long-lived desktop processes.
-  "$setsid_cmd" "$@" 9>&- >/dev/null 2>&1 < /dev/null &
+hyperemia_active() { "$timeout_cmd" 3 "$hyperemia_bin" status >/dev/null 2>&1; }
+start_backdrop_if_absent() {
+  hyperemia_active && return 0
+  # Do not leak the state lock into the restored long-lived wallpaper daemon.
+  "$setsid_cmd" "$niri_backdrop" 9>&- >/dev/null 2>&1 < /dev/null &
 }
 display() {
   # Niri reports refresh rates in mHz.  Select an advertised 59-61 Hz mode at
@@ -132,8 +131,8 @@ snapshot() {
   case "$brightness" in ''|*[!0-9]*) err "invalid logical brightness"; return 1;; esac
   [ "$brightness" -le 100 ] || { err "brightness is outside 0-100"; return 1; }
   boot=$(boot_id) || { err "cannot read boot ID"; return 1; }
-  animated=$(bool running '[b]in/mpvpaper ')
-  static=$(bool running 'awww-daemon.*--namespace wallpaper')
+  animated=$(bool unit_active hyperemia-video.service)
+  static=$(bool hyperemia_active)
   bar=$(bool unit_active "$bar_unit")
   notifications=$(bool unit_active "$swaync_unit")
   disks=$(bool unit_active "$udiskie_unit")
@@ -160,7 +159,7 @@ apply_values() {
   token "$output" && mode "$low" && set_mode_checked "$output" "$low" || failed=1
   if [ "$brightness" -gt 20 ] 2>/dev/null; then target=20; else target=$brightness; fi
   set_brightness_checked "$target" || failed=1
-  "$mpvpaper_wallpaper" stop >/dev/null 2>&1 || failed=1
+  "$wallpaper_shim" stop >/dev/null 2>&1 || failed=1
   "$niri_backdrop" stop >/dev/null 2>&1 || failed=1
   stop_unit "$bar_unit" || failed=1
   stop_unit "$swaync_unit" || failed=1
@@ -181,8 +180,8 @@ restore_values() {
   brightness=$(jq -r .brightness "$state_file") || failed=1
   token "$output" && mode "$original" && set_mode_checked "$output" "$original" || failed=1
   set_brightness_checked "$brightness" || failed=1
-  if [ "$(state_bool .processes.animated_wallpaper)" = true ]; then start_if_absent '[b]in/mpvpaper ' "$mpvpaper_wallpaper" || failed=1; fi
-  if [ "$(state_bool .processes.static_wallpaper)" = true ]; then start_if_absent 'awww-daemon.*--namespace wallpaper' "$niri_backdrop" || failed=1; fi
+  if [ "$(state_bool .processes.animated_wallpaper)" = true ]; then start_unit hyperemia-video.service || failed=1; fi
+  if [ "$(state_bool .processes.static_wallpaper)" = true ]; then start_backdrop_if_absent || failed=1; fi
   if [ "$(state_bool .processes.quickshell)" = true ]; then start_unit "$bar_unit" || failed=1; fi
   if [ "$(state_bool .processes.swaync)" = true ]; then start_unit "$swaync_unit" || failed=1; fi
   if [ "$(state_bool .processes.udiskie)" = true ]; then start_unit "$udiskie_unit" || failed=1; fi
