@@ -167,7 +167,7 @@ in
     # como specialArg, no desde pkgs/ de este repo.
     loonLaunch
     # Comando custom del flake: `rebuild` reconstruye esta config.
-    (import ../../pkgs/rebuild { inherit pkgs lib; })
+    (import ../../pkgs/rebuild { inherit pkgs; })
     # Herramienta de diferencia de versiones Nix/NixOS.
     nvd
     # Linters CLI para Nix y scripts shell (usados por el agente al editar).

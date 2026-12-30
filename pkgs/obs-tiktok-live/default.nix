@@ -1,7 +1,6 @@
 {
   lib,
   buildNpmPackage,
-  bash,
   coreutils,
   gnugrep,
   gnused,

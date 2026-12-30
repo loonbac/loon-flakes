@@ -12,7 +12,6 @@
 {
   lib,
   stdenv,
-  fetchFromGitHub,
   meson,
   ninja,
   pkg-config,

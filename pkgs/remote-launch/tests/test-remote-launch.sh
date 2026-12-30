@@ -37,7 +37,7 @@ run_launch() { # <stub_rc> -- resto args
   REMOTE_LAUNCH_X11_DIR="$tmp/x11" \
   REMOTE_LAUNCH_SYSTEMD_RUN="$tmp/bin/systemd-run" \
   REMOTE_LAUNCH_HOSTNAME_FILE="$tmp/hostname" \
-  WAYLAND_DISPLAY= DISPLAY= \
+  WAYLAND_DISPLAY='' DISPLAY='' \
     "$bin" "$@"
 }
 expect_fail() { # <descripcion> <args...>

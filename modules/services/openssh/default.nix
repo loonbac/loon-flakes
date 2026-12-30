@@ -20,7 +20,7 @@ in
   services.openssh = {
     enable = true;
     settings = {
-      PasswordAuthentication = (sshAuthMode == "password");
+      PasswordAuthentication = sshAuthMode == "password";
       # Impide login directo como root por SSH.
       PermitRootLogin = "no";
     };

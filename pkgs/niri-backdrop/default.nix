@@ -15,7 +15,7 @@
 #   niri-backdrop pick             # abre fuzzel para elegir el fondo (con transición)
 #   niri-backdrop next             # siguiente imagen de la carpeta (cíclico)
 #   niri-backdrop stop             # detiene el fondo del backdrop
-{ pkgs, lib, accent-wallpaper, hyperemia }:
+{ pkgs, accent-wallpaper, hyperemia }:
 
 let
   wallpapersDir = "$HOME/Pictures/Wallpaper";

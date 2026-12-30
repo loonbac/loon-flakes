@@ -6,7 +6,7 @@
 #
 # Uso:
 #   nixos-ssh      # menú interactivo: password | cert | cancelar
-{ pkgs, lib }:
+{ pkgs }:
 
 let
   script = pkgs.writeShellScriptBin "nixos-ssh" ''

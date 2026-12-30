@@ -106,7 +106,7 @@ in
             --replace-fail 'systemctl --user import-environment' 'systemctl --user import-environment PATH DBUS_SESSION_BUS_ADDRESS XDG_DATA_DIRS XDG_CONFIG_DIRS XDG_RUNTIME_DIR XAUTHORITY LANG LC_ALL LC_CTYPE 2>/dev/null'
           chmod +x $out/bin/niri-session
         '';
-      }).overrideAttrs (oldAttrs: {
+      }).overrideAttrs (_oldAttrs: {
         passthru = (pkgs.niri.passthru or { }) // {
           providedSessions = pkgs.niri.providedSessions or [ "niri" ];
         };

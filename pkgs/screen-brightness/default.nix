@@ -1,6 +1,6 @@
 # Paquete "screen-brightness": gestor de brillo con escala remapeada (0% - 100%)
 # donde el 0% equivale al 10% físico del hardware (evita que la pantalla se apague a oscuras).
-{ pkgs, lib }:
+{ pkgs }:
 
 pkgs.writeShellScriptBin "screen-brightness" ''
   set -euo pipefail
