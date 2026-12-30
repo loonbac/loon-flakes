@@ -170,6 +170,10 @@ in
     (import ../../pkgs/rebuild { inherit pkgs lib; })
     # Herramienta de diferencia de versiones Nix/NixOS.
     nvd
+    # Linters CLI para Nix y scripts shell (usados por el agente al editar).
+    statix
+    deadnix
+    shellcheck
     # Gestor y comprobador de actualizaciones custom en segundo plano.
     (pkgs.callPackage ../../pkgs/nixos-updates { })
         # Toggle de autenticación SSH: `nixos-ssh` pregunta password/cert
