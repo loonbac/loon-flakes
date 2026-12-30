@@ -104,6 +104,11 @@ let
     # porque reemplaza al adaptador retirado, y `codemode` también, porque es
     # lo que mantiene las tools de MCP fuera del contexto: las llama desde un
     # script en vez de declararlas al modelo.
+    # Declared on purpose: registers skills as /skill:name commands so the
+    # interactive autocomplete lists them. Absent would also mean Pi's
+    # default (true), but an absent key leaves the choice to whatever wrote
+    # settings.json last; declaring it keeps it on across rebuilds.
+    enableSkillCommands = true;
     extensions = [ ];
     # Declared on purpose, unlike the display preferences the comment below
     # keeps out of the manifest: the owner explicitly asked Nix to own this
