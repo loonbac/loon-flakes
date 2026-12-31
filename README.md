@@ -5,6 +5,23 @@ programas, escritorio, atajos, fondos, servicios y mis herramientas de IA.
 Está organizado en **piezas chicas, cada una con un solo trabajo**, en vez de
 un archivo gigante imposible de leer.
 
+## Propósito
+
+Este proyecto existe para tres cosas:
+
+1. **Poder formatear y volver a tener mi configuración como estaba.** Clonar
+   el repo y aplicar el flake deja programas, servicios, dotfiles declarados
+   y herramientas como antes. Lo personal que no vive en Git (claves,
+   catálogo de Pi, sesiones, escenas) se guarda aparte y se repone a mano;
+   este repo no lo versiona.
+2. **Que la PC y la laptop sean el mismo ecosistema.** Comparten la misma
+   configuración de usuario y las mismas herramientas, para trabajar igual
+   en cualquiera de las dos. Solo difieren hardware, discos, monitores y
+   energía.
+3. **Que sea reproducible y usable por terceros.** Cualquiera puede copiarlo
+   para su propia máquina (ver «Clonar este flake para tu propia máquina»)
+   sin recibir mis datos personales.
+
 ```
 ~/.nixos/
 ├── flake.nix                          # lista de dependencias + qué se instala
