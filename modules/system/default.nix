@@ -126,6 +126,16 @@
   # automáticamente, así que lo declaramos explícitamente.
   services.gnome.gnome-keyring.enable = true;
 
+  # Desbloquear el keyring de login con la contraseña del greeter.
+  # `enable = true` solo instala el daemon y el módulo PAM: sin la línea
+  # de abajo ningún servicio PAM del login gráfico lo invoca, así que el
+  # keyring arranca bloqueado y el agente SSH de gcr no recupera las
+  # claves guardadas (de ahí el `ssh-add` que pide la frase de paso
+  # «de la nada», ya con la sesión iniciada). El servicio que abre la
+  # sesión es `dms-greeter`; `greetd` no lo necesita porque su PAM ya
+  # incluye `login`, que sí trae `pam_gnome_keyring`.
+  security.pam.services.dms-greeter.enableGnomeKeyring = true;
+
   # ---- Servicio dconf ----
   # Infraestructura, no presentación: los perfiles de dconf (modo oscuro en
   # `theme.nix`, iconos en `programs/gtk`) necesitan el daemon habilitado.
