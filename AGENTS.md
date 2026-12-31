@@ -30,6 +30,17 @@ exactos y las trampas aprendidas en el camino.
   referencia —es donde más se usa y donde se ha añadido más software— y
   `loon-laptop` converge hacia ella. Solo difieren hardware, discos, monitores
   y energía, que viven en `hosts/<host>/`.
+- **Propósito del proyecto** (declarado por el dueño; manda sobre cualquier
+  decisión de arquitectura): (1) guardar la configuración para que, tras
+  formatear una máquina, clonar el repo y aplicar el flake deje el sistema
+  como estaba —lo personal que no vive en Git (claves, catálogo de Pi,
+  sesiones, escenas) se guarda aparte y se repone a mano—; (2) sincronizar
+  PC y laptop en un mismo ecosistema y herramientas de trabajo; (3) que sea
+  reproducible y usable por terceros que quieran adoptar esta configuración
+  en su propia máquina (ver «Clonar este flake para tu propia máquina» en
+  `README.md`). Toda dependencia o mecanismo nuevo se evalúa contra estos
+  tres fines: si no mejora la restauración tras formatear, la paridad entre
+  máquinas o la clonabilidad por terceros, no se adopta.
 - **Roles**: `nixos-pc` = gaming + streaming (OBS con plugins, Sunshine y gaming
   se quedan solo ahí); `loon-laptop` = solo productividad (OBS queda pelado, sin
   gaming por ahora). Los servicios de batería (`power.nix`, `ts-bypass`,
